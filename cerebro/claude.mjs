@@ -8,8 +8,10 @@ import fs from "node:fs";
 
 export const AQUI = path.dirname(fileURLToPath(import.meta.url));
 export const DATOS = path.join(AQUI, "..", "datos");
-export const config = JSON.parse(fs.readFileSync(path.join(AQUI, "config.json"), "utf8"));
 fs.mkdirSync(DATOS, { recursive: true });
+// config.json es igual para todo el mundo; datos/config.json es lo tuyo, manda sobre el otro y nunca se sube.
+export const config = { ...JSON.parse(fs.readFileSync(path.join(AQUI, "config.json"), "utf8")), ...leer("config.json", {}) };
+export const NOMBRE = config.nombre || "la persona que te usa";
 
 function buscarClaude() {
   if (process.platform !== "win32") return execFileSync("which", ["claude"], { encoding: "utf8" }).trim();

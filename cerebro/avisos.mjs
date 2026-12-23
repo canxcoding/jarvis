@@ -1,6 +1,6 @@
 // Avisos al móvil con la app cerrada (Web Push). Van cifrados: Google los reparte sin poder leerlos.
 import { createCipheriv, createECDH, createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomBytes, sign } from "node:crypto";
-import { leer, guardar } from "./claude.mjs";
+import { config, leer, guardar } from "./claude.mjs";
 
 const b64 = (x) => Buffer.from(x).toString("base64url");
 const de64 = (x) => Buffer.from(x, "base64url");
@@ -34,7 +34,7 @@ export const direccionBuena = (d) => { try { const u = new URL(d); return u.prot
 export async function avisar(suscripcion, datos) {
   if (!direccionBuena(suscripcion.endpoint)) return 410;
   const cabeza = b64(JSON.stringify({ typ: "JWT", alg: "ES256" }));
-  const carga = b64(JSON.stringify({ aud: new URL(suscripcion.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: "https://canxcoding.github.io/jarvis/" }));
+  const carga = b64(JSON.stringify({ aud: new URL(suscripcion.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 3600, sub: config.web || "https://github.com" }));
   const firma = b64(sign("sha256", Buffer.from(`${cabeza}.${carga}`), { key: privada, dsaEncoding: "ieee-p1363" }));
   const r = await fetch(suscripcion.endpoint, {
     method: "POST", signal: AbortSignal.timeout(10000),

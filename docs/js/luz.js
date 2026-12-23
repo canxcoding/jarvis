@@ -136,7 +136,7 @@ export class Luz {
     this.lienzo.height = Math.max(1, Math.round(r.height * this.escala));
   }
   // Dónde está el garabato y a dónde van los hilos, en píxeles de la página.
-  colocar(x, y, radio) { this.sitio = { x, y, radio }; }
+  colocar(x, y, radio) { this.sitio = { x, y, radio }; this.aqui ??= { ...this.sitio }; } // va hasta ahí deslizándose
   hilos(destinos) { // { correo: {x, y}, … } con los que se están usando
     for (const [k, d] of Object.entries(destinos)) if (!this.#hilos.has(k)) this.#hilos.set(k, { ...d, largo: 0 }); else Object.assign(this.#hilos.get(k), d);
     for (const [k, h] of this.#hilos) h.fuera = !(k in destinos);
@@ -149,7 +149,8 @@ export class Luz {
     v.energia += (this.nivel - v.energia) * suave(this.nivel > v.energia ? 26 : 9);
     const calma = this.quieta.matches ? .15 : 1;
     this.t += dt * calma; this.giro += dt * v.vueltas * calma;
-    const { x, y } = this.sitio, radio = this.sitio.radio * e;
+    for (const k of ["x", "y", "radio"]) this.aqui[k] += (this.sitio[k] - this.aqui[k]) * suave(6);
+    const { x, y } = this.aqui, radio = this.aqui.radio * e;
     gl.viewport(0, 0, this.lienzo.width, this.lienzo.height);
     gl.disable(gl.BLEND);
     gl.useProgram(this.fondo.p);

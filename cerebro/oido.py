@@ -10,6 +10,9 @@ import sys
 
 import numpy as np
 
+# Palabras que Whisper confunde si no las espera ("API" lo oía como "app").
+PISTAS = "Hey Jarvis, oye Jarvis. " + os.environ.get("JARVIS_PALABRAS", "") + "."
+MODELOS = (("large-v3-turbo", "cuda", "float16"), ("small", "cpu", "int8"))  # el segundo, si no hay gráfica NVIDIA
 RESOLVE = r"C:\Program Files\Blackmagic Design\DaVinci Resolve"
 
 
@@ -29,7 +32,7 @@ def preparar_grafica():
 def cargar():
     from faster_whisper import WhisperModel
     silencio = np.zeros(16000, dtype=np.float32)
-    for nombre, sitio, tipo in (("large-v3-turbo", "cuda", "float16"), ("small", "cpu", "int8")):
+    for nombre, sitio, tipo in MODELOS[1:] if os.environ.get("JARVIS_OIDO") == "procesador" else MODELOS:
         try:
             modelo = WhisperModel(nombre, device=sitio, compute_type=tipo, local_files_only=True)
             list(modelo.transcribe(silencio, language="es", beam_size=1)[0])  # la primera vez es la lenta
@@ -52,7 +55,7 @@ def main():
             audio = np.frombuffer(base64.b64decode(pedido["audio"]), dtype="<i2").astype(np.float32) / 32768
             trozos, _ = modelo.transcribe(
                 audio, language="es", beam_size=1, vad_filter=True, condition_on_previous_text=False,
-                initial_prompt="Hey Jarvis, oye Jarvis.", without_timestamps=True)
+                initial_prompt=PISTAS, without_timestamps=True)
             texto = " ".join(t.text.strip() for t in trozos if t.no_speech_prob < 0.7).strip()
             print(json.dumps({"id": pedido["id"], "texto": texto}, ensure_ascii=False), flush=True)
         except Exception as error:

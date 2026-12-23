@@ -15,7 +15,9 @@ const nodos = Object.fromEntries(Object.keys(NODOS).map((n, i) => { const s = ma
 
 function colocar() {
   const w = innerWidth, h = innerHeight, estrecho = movil.matches;
-  const radio = estrecho ? Math.min(w * .275, h * .155) : Math.min(h * .19, 180), x = w / 2, y = llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
+  const caja = $("tarjetas"), lado = w >= 1000 && caja.childElementCount ? 400 : 0; // en el PC, las tarjetas van a la derecha
+  cuerpo.style.setProperty("--tarjetas", lado + "px");
+  const radio = estrecho ? Math.min(w * .275, h * .155) : Math.min(h * .19, 180), x = (w - lado) / 2, y = llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
   luz.colocar(x, y, radio);
   Object.assign($("tocar").style, { left: `${x - radio * 1.1}px`, top: `${y - radio * 1.1}px`, width: `${radio * 2.2}px`, height: `${radio * 2.2}px` });
   for (const [n, [a, b]] of Object.entries(NODOS)) {
@@ -23,8 +25,10 @@ function colocar() {
     Object.assign(nodos[n], { x: Math.max(m, Math.min(w - m, x + a * radio)), y: y + b * radio });
     nodos[n].svg.style.left = nodos[n].x + "px"; nodos[n].svg.style.top = nodos[n].y + "px";
   }
-  // Las tarjetas y el texto nunca tapan la luz.
-  $("charla").style.maxHeight = Math.max(90, h - (y + radio * 1.35) - 90) + "px";
+  // Las tarjetas y el texto nunca tapan la luz: se reparten lo que queda debajo.
+  const libre = h - (y + radio * 1.3) - (estrecho ? 92 : 108);
+  caja.style.maxHeight = lado ? "" : Math.max(120, libre * .64) + "px";
+  $("charla").style.maxHeight = Math.max(64, libre - (lado || !caja.offsetHeight ? 0 : caja.offsetHeight + 14)) + "px";
   hilos();
 }
 
@@ -71,9 +75,11 @@ async function mandar(texto, t0 = performance.now(), oir = 0) {
   $("tu").textContent = texto; escribir("", true);
   pensando = true; pintarLuz();
   let primera = 0;
+  // Claude contesta en medio segundo, pero alguna vez tarda cuatro o cinco: que no te quedes sin saber si te ha oído.
+  const tarda = setTimeout(() => boca.decir("Un segundo.\n"), Math.max(0, 1800 - (performance.now() - t0)));
   try {
     for await (const m of pc.lineas("hablar", { cuerpo: { texto } })) {
-      if (m.t) { if (!primera) { primera = performance.now(); pensando = false; escribiendo = true; pintarLuz(); } escribir(m.t); boca.decir(m.t); }
+      if (m.t) { if (!primera) { primera = performance.now(); clearTimeout(tarda); pensando = false; escribiendo = true; pintarLuz(); } escribir(m.t); boca.decir(m.t); }
       if (m.whatsapp) tarjetaWhatsapp(m.whatsapp);
       if (m.error) throw new Error(m.error);
     }
@@ -81,7 +87,7 @@ async function mandar(texto, t0 = performance.now(), oir = 0) {
     window.tiempos = tiempos;
     $("medida").textContent = `última respuesta: ${oir ? `oír ${(oir / 1000).toFixed(2)} s, ` : ""}pensar ${(tiempos.pensar / 1000).toFixed(2)} s`;
   } catch (e) { escribir(dentro ? "no me ha salido. " + e.message : "el pc no contesta.", true); }
-  pensando = escribiendo = false; boca.acabar(); pintarLuz();
+  clearTimeout(tarda); pensando = escribiendo = false; boca.acabar(); pintarLuz();
 }
 
 async function alFrase(traduccion, t0) {
@@ -123,14 +129,17 @@ function tocar() {
 }
 
 // ── Tarjetas ──
-const NOMBRES = { summary: "qué", title: "título", startTime: "empieza", endTime: "acaba", location: "dónde", description: "detalle", attendees: "con", to: "para", cc: "copia", bcc: "copia oculta", subject: "asunto", body: "mensaje", htmlBody: "mensaje", message: "mensaje", url: "página", calendarId: "calendario", timeZone: "", eventId: "", prompt: "para qué" };
+const NOMBRES = { summary: "qué", title: "título", startTime: "empieza", endTime: "acaba", location: "dónde", description: "detalle", attendees: "con", to: "para", cc: "copia", bcc: "copia oculta", subject: "asunto", body: "mensaje", htmlBody: "mensaje", message: "mensaje", url: "página", calendarId: "calendario", timeZone: "", eventId: "código del evento", prompt: "para qué", notificationLevel: "avisa a los invitados", sendUpdates: "avisa a los invitados" };
+const VALORES = { NONE: "no", ALL: "sí, a todos", EXTERNAL_ONLY: "solo a los de fuera" };
 const VERBOS = { correo: "mirando el correo", calendario: "mirando el calendario", notion: "buscando en notion", web: "buscando en internet", drive: "mirando en drive" };
 
 function valor(v) {
   if (typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v)) return new Date(v.slice(0, 16)).toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  if (typeof v === "string" && Object.hasOwn(VALORES, v)) return VALORES[v];
   if (Array.isArray(v)) return v.map(valor).join(", ");
   return v && typeof v === "object" ? (v.email && Object.keys(v).length < 3 ? v.email : JSON.stringify(v, null, 1)) : String(v);
 }
+const sinMarcas = (t) => t.replace(/\*\*|__|`+|^#+\s*/gm, "").replace(/^[ \t]*[-*][ \t]+/gm, "· ").replace(/^Sources:/m, "Fuentes:");
 function conEnlaces(p, texto) { // las direcciones se pueden tocar; todo lo demás es solo texto
   for (const t of texto.split(/(https:\/\/[^\s)>\]]+)/)) {
     if (!/^https:\/\//.test(t)) { p.append(t); continue; }
@@ -154,7 +163,7 @@ function tarjeta(e, enLista) {
   x.onclick = () => { if (activo) pc.json("cancelar", { cuerpo: { id: e.id } }); vistos.add(e.id); G.setItem("jarvis.vistos", JSON.stringify([...vistos].slice(-60))); pintarTarjetas(); };
   cab.append(crea("p", "que", e.texto)); if (!enLista || activo) cab.append(x);
   t.append(cab);
-  t.append(activo ? crea("p", "trabaja", VERBOS[e.usando] || "en ello") : conEnlaces(crea("p", "resultado"), e.resultado || ""));
+  t.append(activo ? crea("p", "trabaja", VERBOS[e.usando] || "en ello") : conEnlaces(crea("p", "resultado"), sinMarcas(e.resultado || "")));
   return t;
 }
 let firma = "";
@@ -199,7 +208,7 @@ async function alCambiar(si, fuera) {
     $("a-avisos").checked = e.avisos; clavePublica = e.clavePublica;
     if (e.llamada && location.search === "?contestar") { history.replaceState(null, "", location.pathname); contestar(e.llamada); }
     else if (e.llamada && !fuera) sonarLlamada(e.llamada);
-    if (siempre() && !micro.abierto) micro.abrir().catch(() => {});
+    if (siempre() && !micro.abierto) micro.abrir().then(() => boca.calentar()).catch(() => {});
     if (!dentro && !dicho) escribir(saludo(), true);
     pc.json("visible", { cuerpo: { si: !document.hidden } });
   }
@@ -208,7 +217,7 @@ async function alCambiar(si, fuera) {
   if (fuera) escribir("abre jarvis en el pc y escanea su código.", true); else if (!si && !dicho) escribir("el pc no contesta. ¿está encendido?", true);
   pintarTarjetas(); pintarLuz();
 }
-const saludo = () => { const h = new Date().getHours(); return h < 6 ? "¿todavía despierto?" : h < 13 ? "buenos días." : h < 21 ? "buenas." : "buenas noches."; };
+const saludo = () => { const h = new Date().getHours(); return h < 6 ? "¿todavía en pie?" : h < 13 ? "buenos días." : h < 21 ? "buenas." : "buenas noches."; };
 
 // ── Cuando llama ──
 function sonarLlamada(m) {
@@ -232,13 +241,13 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 $("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.map((e) => tarjeta(e, true))); abrir($("d-encargos")); };
 $("b-ajustes").onclick = async () => {
   $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
-  $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*-.*$/g, "")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
+  $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : " · natural, por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
   $("b-movil").hidden = !dentro || movil.matches; $("movil").hidden = true;
   abrir($("d-ajustes"));
   if (!dentro) return;
   $("memoria").value = (await pc.json("memoria")).texto; pintarAparatos();
 };
-$("a-siempre").onchange = async (e) => { G.setItem("jarvis.siempre", e.target.checked ? "si" : "no"); if (!e.target.checked) return micro.cerrar(); try { await micro.abrir(); } catch { e.target.checked = false; G.setItem("jarvis.siempre", "no"); } };
+$("a-siempre").onchange = async (e) => { G.setItem("jarvis.siempre", e.target.checked ? "si" : "no"); if (!e.target.checked) return micro.cerrar(); try { await micro.abrir(); boca.calentar(); } catch { e.target.checked = false; G.setItem("jarvis.siempre", "no"); } };
 $("a-callada").onchange = (e) => { boca.callada = e.target.checked; G.setItem("jarvis.callada", e.target.checked ? "si" : "no"); if (e.target.checked) boca.callar(); };
 boca.callada = G.getItem("jarvis.callada") === "si";
 const prueba = () => { boca.callar(); boca.decir("Así sueno ahora."); boca.acabar(); };
@@ -275,7 +284,7 @@ $("b-voz").onclick = () => ($("texto").value.trim() && !boca.hablando ? $("barra
 $("texto").oninput = pintarLuz;
 $("barra").onsubmit = (e) => { e.preventDefault(); const t = $("texto").value.trim(); if (!t) return; $("texto").value = ""; pintarLuz(); mandar(t); };
 addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && dentro && !e.target.closest("input, textarea, select, button, summary, dialog")) { e.preventDefault(); tocar(); } });
-addEventListener("resize", colocar);
+addEventListener("resize", colocar); new ResizeObserver(colocar).observe($("tarjetas"));
 document.addEventListener("visibilitychange", () => { if (dentro) pc.json("visible", { cuerpo: { si: !document.hidden } }).catch(() => {}); });
 colocar(); pintarLuz();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

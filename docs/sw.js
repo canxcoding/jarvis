@@ -1,5 +1,5 @@
 // Un ayudante que vive en el navegador: guarda una copia de la app y despierta el móvil cuando Jarvis llama.
-const COPIA = "canx-jarvis-1";
+const COPIA = "canx-jarvis-4";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "css/app.css", "js/app.js", "js/letras.js", "js/luz.js", "js/mano.js", "js/micro.js", "js/pc.js", "js/qr.js", "js/voz.js", "fuentes/InterTight-latin.woff2", "iconos/icono-192.png", "iconos/icono-512.png", "sonidos/aviso.wav"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(COPIA).then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: "reload" }))))); self.skipWaiting(); });

@@ -25,7 +25,7 @@ createInterface({ input: process.stdin }).on("line", async (linea) => {
   try { m = JSON.parse(linea); } catch { return; }
   if (m.id === undefined) return; // los avisos no se contestan
   if (m.method === "initialize") return responder(m.id, { protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "jarvis", version: "1.0.0" } });
-  if (m.method === "tools/list") return responder(m.id, { tools: [{ name: "permiso", description: "Pide permiso a canx antes de usar una herramienta.",
+  if (m.method === "tools/list") return responder(m.id, { tools: [{ name: "permiso", description: "Pide permiso en la pantalla antes de usar una herramienta.",
     inputSchema: { type: "object", properties: { tool_name: { type: "string" }, input: { type: "object" }, tool_use_id: { type: "string" } }, required: ["tool_name", "input"] } }] });
   if (m.method === "tools/call") {
     const a = m.params.arguments || {};

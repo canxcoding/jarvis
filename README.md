@@ -13,16 +13,26 @@ Un asistente de voz propio. El cerebro vive en el PC y la app se usa desde el PC
 | Parte rápida | `cerebro/rapido.mjs` | Un Claude siempre encendido que contesta en medio segundo |
 | Encargos | `cerebro/encargos.mjs` | Otros Claude que trabajan por detrás con el correo, el calendario, Notion e internet |
 | Permisos | `cerebro/permisos.mjs` | Leer es libre; enviar, crear o borrar se pregunta siempre en la pantalla |
-| Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper en la tarjeta gráfica, sin salir del PC |
+| Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper, sin salir del PC |
 
 ## Encenderlo
 
-Hace falta [Claude Code](https://code.claude.com/docs) con la sesión iniciada, Node 22, y Python con `faster-whisper`.
+Está hecho para Windows. Hace falta [Claude Code](https://code.claude.com/docs) con una suscripción de Claude y la sesión iniciada, [Node 22](https://nodejs.org) o más nuevo y [Python](https://www.python.org/downloads).
 
-1. Doble clic en `Encender Jarvis.cmd`.
-2. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes → conectar el móvil.
+1. Doble clic en `Preparar Jarvis.cmd`, solo la primera vez. Mira qué falta y pregunta antes de descargar nada.
+2. Doble clic en `Encender Jarvis.cmd`. La ventana negra es el cerebro: si la cierras, se apaga.
+3. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes → conectar el móvil. **Esta parte todavía no se ha probado con un móvil de verdad.**
 
-Usa la suscripción de Claude de quien lo enciende y gasta de sus límites. No es un servicio para otras personas.
+Con una tarjeta gráfica NVIDIA entiende la voz al momento. Sin ella también funciona, pero tarda unos dos segundos más.
+
+Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda sobre `cerebro/config.json`.
+
+## Lo que conviene saber
+
+- Usa la suscripción de Claude de quien lo enciende y gasta de sus límites. Es para uso personal: no sirve para dar servicio a otras personas.
+- Lee el correo, el calendario y Notion con las conexiones que tengas puestas en claude.ai. Para enviar, crear o borrar siempre pregunta.
+- WhatsApp: escribe el mensaje, pero lo envías tú.
+- Las voces que en ajustes ponen «por internet» suenan mejor, pero mandan a Microsoft el texto que leen. Las demás no salen del PC.
 
 ## Lo que no se sube nunca
 

@@ -107,4 +107,11 @@ body.suena main, body.suena > header { opacity: 0; pointer-events: none; } main,
   dialog { inset: 14px 14px 14px auto; margin: 0; width: 420px; max-height: none; } .hoja { height: 100%; max-height: none; border-radius: 28px; padding: 26px; } .tirador { display: none; }
   @keyframes hoja { from { transform: translateX(105%); } }
 }
+@media (min-width: 1000px) {
+  main { right: var(--tarjetas, 0px); transition: right .7s var(--sale), opacity .3s; }
+  #tocar, #nodos svg { transition: left .7s var(--sale), top .7s var(--sale), opacity .5s var(--sale), filter .5s; }
+  #tarjetas { position: fixed; right: 26px; top: 66px; bottom: 34px; width: 380px; max-height: none; margin: 0; }
+  #tarjetas > :first-child { margin-top: auto; }
+  .tarjeta .resultado { max-height: 44vh; }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

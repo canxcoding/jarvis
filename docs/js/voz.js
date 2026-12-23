@@ -22,7 +22,8 @@ export class Micro {
     const n = Math.sqrt(s / trozo.length);
     if (this.sordo) return this.vaciar(); // mientras habla Jarvis no se escucha a sí mismo
     this.alNivel(Math.min(1, n * 9));
-    const umbral = Math.max(.009, this.suelo * 3.2), hay = n > umbral;
+    // Para empezar hace falta voz clara; para seguir basta con menos, porque el final de las frases siempre baja.
+    const hay = n > (this.frase ? Math.max(.0035, this.suelo * 1.9) : Math.max(.009, this.suelo * 3.2));
     if (!hay) this.suelo += (n - this.suelo) * .04;
     if (!this.frase) {
       this.antes.push(trozo); if (this.antes.length > ANTES) this.antes.shift();
@@ -49,7 +50,8 @@ export class Micro {
   }
 }
 
-// La boca usa las voces que ya trae el aparato: gratis y sin esperar a internet.
+// La boca usa las voces que ya trae el navegador, gratis. Las del aparato no salen de él;
+// las naturales suenan mejor, pero el texto que leen pasa por internet.
 export class Boca {
   hablando = false; #resto = ""; #cola = 0; #cerrada = true; #golpe = 0;
   constructor(alCambiar) {

@@ -6,8 +6,8 @@ import { AQUI } from "./claude.mjs";
 
 export class Oido {
   #hijo; #pendientes = new Map(); #n = 0; listo = false;
-  constructor(alCambiar) {
-    this.#hijo = spawn(process.platform === "win32" ? "python" : "python3", [path.join(AQUI, "oido.py")], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  constructor({ oido, palabras }, alCambiar) {
+    this.#hijo = spawn(process.platform === "win32" ? "python" : "python3", [path.join(AQUI, "oido.py")], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, env: { ...process.env, JARVIS_OIDO: oido, JARVIS_PALABRAS: palabras } });
     createInterface({ input: this.#hijo.stdout }).on("line", (l) => {
       let m;
       try { m = JSON.parse(l); } catch { return; }
