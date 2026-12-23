@@ -1,4 +1,4 @@
-"""El oído: pasa voz a texto en la tarjeta gráfica del PC. Nada de lo que oye sale de aquí.
+"""El oído: pasa voz a texto en el PC, con la tarjeta gráfica si puede. Nada de lo que oye sale de aquí.
 
 Se queda encendido. Recibe una línea por frase (audio en base64) y contesta otra con el texto.
 """
@@ -13,18 +13,20 @@ import numpy as np
 # Palabras que Whisper confunde si no las espera ("API" lo oía como "app").
 PISTAS = "Hey Jarvis, oye Jarvis. " + os.environ.get("JARVIS_PALABRAS", "") + "."
 MODELOS = (("large-v3-turbo", "cuda", "float16"), ("small", "cpu", "int8"))  # el segundo, si no hay gráfica NVIDIA
-RESOLVE = r"C:\Program Files\Blackmagic Design\DaVinci Resolve"
+# Whisper necesita dos piezas de NVIDIA. Las trae DaVinci Resolve o se instalan con: pip install nvidia-cublas-cu12
+PIEZAS = ("cublasLt64_12.dll", "cublas64_12.dll")
+SITIOS = [os.path.join(p, "nvidia", "cublas", "bin") for p in sys.path] + [r"C:\Program Files\Blackmagic Design\DaVinci Resolve"]
 
 
 def preparar_grafica():
-    # faster-whisper necesita dos piezas de NVIDIA que ya trae DaVinci Resolve.
-    if not os.path.isdir(RESOLVE):
+    sitio = next((s for s in SITIOS if all(os.path.isfile(os.path.join(s, p)) for p in PIEZAS)), None)
+    if os.name != "nt" or not sitio:
         return
-    os.add_dll_directory(RESOLVE)
-    os.environ["PATH"] = RESOLVE + os.pathsep + os.environ["PATH"]
-    for pieza in ("cublasLt64_12.dll", "cublas64_12.dll"):
+    os.add_dll_directory(sitio)
+    os.environ["PATH"] = sitio + os.pathsep + os.environ["PATH"]
+    for pieza in PIEZAS:
         try:
-            ctypes.WinDLL(os.path.join(RESOLVE, pieza))
+            ctypes.WinDLL(os.path.join(sitio, pieza))
         except OSError:
             pass
 

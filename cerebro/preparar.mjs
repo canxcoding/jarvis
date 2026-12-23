@@ -41,6 +41,9 @@ else {
     const esta = (modelo) => python(`from faster_whisper.utils import download_model as d; d('${modelo}', local_files_only=True); print(1)`);
     if (sale("nvidia-smi", ["-L"]) && !esta("large-v3-turbo")) await bajar("large-v3-turbo", "1,6 GB");
     let sitio = probar();
+    if (sitio !== "cuda" && esta("large-v3-turbo") && !python("import nvidia.cublas; print(1)") && await si("Para usar tu gráfica NVIDIA falta una pieza, nvidia-cublas-cu12 (550 MB, con pip). ¿La instalo?")) {
+      spawnSync(PYTHON, ["-m", "pip", "install", "nvidia-cublas-cu12"], { stdio: "inherit" }); sitio = probar();
+    }
     if (!sitio && !esta("small")) { await bajar("small", "460 MB"); sitio = probar(); }
     if (sitio) di(true, sitio === "cuda" ? "Oído en la tarjeta gráfica" : "Oído en el procesador: funciona, pero tarda más");
     else { falta++; di(false, "Sin modelo de voz no te oye, pero puedes escribirle."); }
