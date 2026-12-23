@@ -4,6 +4,8 @@ Un asistente de voz propio. El cerebro vive en el PC y la app se usa desde el PC
 
 **App:** https://canxcoding.github.io/jarvis/ (sola no hace nada: necesita el cerebro encendido en un PC).
 
+**Guía para montar el tuyo, paso a paso:** https://canxcoding.github.io/jarvis/guia/
+
 ## Cómo está hecho
 
 | Pieza | Dónde | Qué hace |
@@ -41,3 +43,7 @@ La carpeta `datos/`: la memoria, las llaves de cada aparato y los encargos.
 ## Gracias a
 
 Las ideas de [adewaskar/jarvis](https://github.com/adewaskar/jarvis) y [sosoj92/jarvis-assistant-vocal](https://github.com/sosoj92/jarvis-assistant-vocal). El código está escrito desde cero. Letra Inter Tight, con licencia SIL Open Font.
+
+## Licencia
+
+El código tiene licencia [MIT](LICENSE): puedes usarlo y cambiarlo si mantienes el aviso con el autor. La letra a mano (`docs/js/letras.js`) y los iconos son de canx y no entran en la licencia: valen para usar Jarvis, no para otras cosas.

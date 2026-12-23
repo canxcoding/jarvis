@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>haz tu propio jarvis</title>
+<meta name="description" content="Cómo montar en tu PC un asistente de voz propio con Claude, paso a paso.">
+<meta name="theme-color" content="#ece8df">
+<link rel="icon" href="../iconos/marca-96.png">
+<style>
+@font-face { font-family: "Inter Tight"; src: url("../fuentes/InterTight-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --papel: #ece8df; --claro: #fbfaf6; --boli: #182c8a; --tinta: #1b1d26; --medio: #4d5060; --raya: rgba(185, 195, 218, .42); --noche: #0d131e; --luz: #8fa4ff; color-scheme: light; }
+* { box-sizing: border-box; margin: 0; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { background: linear-gradient(var(--raya) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--raya) 1px, transparent 1px) 0 0 / 40px 40px, var(--papel); color: var(--tinta); font: 500 18px/1.52 "Inter Tight", system-ui, sans-serif; letter-spacing: -.006em; overflow-x: clip; }
+main { max-width: 1080px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)) 96px; }
+h1, h2, h3 { color: var(--boli); font-weight: 700; letter-spacing: -.045em; line-height: 1; text-wrap: balance; }
+h1 { font-size: clamp(52px, 11vw, 124px); }
+h2 { font-size: clamp(36px, 5.4vw, 60px); margin-bottom: 28px; }
+h3 { font-size: clamp(25px, 3.1vw, 34px); letter-spacing: -.035em; line-height: 1.08; }
+p, li { max-width: 62ch; text-wrap: pretty; }
+a { color: var(--boli); font-weight: 650; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #4c6fff; outline-offset: 3px; border-radius: 6px; }
+section { margin-top: clamp(84px, 11vw, 136px); }
+.cabeza { padding-top: clamp(40px, 7vw, 84px); }
+.cabeza p { margin-top: 24px; font-size: clamp(19px, 2.3vw, 23px); line-height: 1.42; color: var(--medio); max-width: 38ch; }
+.marco { position: relative; margin-top: 44px; border-radius: 14px; overflow: hidden; background: var(--noche); box-shadow: 0 1px 0 rgba(255, 255, 255, .5), 0 30px 60px -28px rgba(13, 19, 46, .55); }
+.marco img, .marco video { display: block; width: 100%; height: auto; }
+.mano { display: block; height: auto; max-width: 100%; color: var(--boli); overflow: visible; }
+.mano path { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.nota { margin-top: 14px; }
+.lista { list-style: none; padding: 0; border-top: 2px solid var(--boli); }
+.lista li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 4px 32px; max-width: none; padding: 18px 0; border-bottom: 1px solid rgba(24, 44, 138, .28); }
+.lista b { color: var(--boli); font-weight: 700; font-size: 20px; letter-spacing: -.02em; line-height: 1.3; }
+.lista span { max-width: 60ch; }
+.pasos { list-style: none; padding: 0; display: grid; gap: clamp(56px, 7vw, 84px); }
+.pasos > li { display: grid; grid-template-columns: 92px minmax(0, 1fr); max-width: none; }
+.pasos .num { padding-top: 2px; }
+.pasos p, .pasos .cmd, .pasos .marco, .pasos .nota { margin-top: 16px; }
+.pasos h3 + p { margin-top: 14px; }
+.cmd { display: flex; align-items: center; gap: 12px; background: var(--noche); color: #eef0f6; border-radius: 12px; padding: 8px 8px 8px 20px; max-width: 720px; }
+.cmd code { flex: 1; font: 500 16px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0; overflow-x: auto; white-space: pre; padding: 8px 0; scrollbar-width: thin; }
+.cmd button { flex: none; min-height: 44px; min-width: 88px; padding: 0 16px; border: 0; border-radius: 8px; background: rgba(143, 164, 255, .16); color: var(--luz); font: 650 15px/1 "Inter Tight", system-ui, sans-serif; cursor: pointer; transition: background .2s, transform .12s; }
+.cmd button:hover { background: rgba(143, 164, 255, .28); } .cmd button:active { transform: scale(.97); }
+.salida { background: var(--noche); color: #c9d2ea; border-radius: 12px; padding: 18px 20px; margin-top: 16px; max-width: 720px; font: 500 15px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+details { border-bottom: 1px solid rgba(24, 44, 138, .28); } details:first-of-type { border-top: 2px solid var(--boli); }
+summary { cursor: pointer; padding: 18px 0; color: var(--boli); font-weight: 700; font-size: 20px; letter-spacing: -.02em; line-height: 1.3; }
+details p { padding: 0 0 20px; }
+:not(.cmd) > code { font: 600 .9em ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0; overflow-wrap: anywhere; }
+footer { margin-top: clamp(84px, 11vw, 136px); color: var(--medio); }
+@media (max-width: 680px) { body { font-size: 17px; } .lista li { grid-template-columns: 1fr; } .pasos > li { grid-template-columns: 1fr; gap: 10px; } .cmd { padding-left: 16px; } .cmd code { font-size: 14.5px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mano.espera path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .mano.escribe path { stroke-dasharray: 1; animation: escribe var(--dura, 1s) cubic-bezier(.4, .1, .4, 1) forwards; }
+  @keyframes escribe { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="cabeza">
+    <h1>haz tu propio jarvis</h1>
+    <p>Un asistente de voz que vive en tu PC y usa tu cuenta de Claude. No hace falta saber programar.</p>
+    <div class="marco"><video src="jarvis.mp4" poster="jarvis.jpg" autoplay muted loop playsinline controls aria-label="Jarvis contesta cuánto es 15 por 12 y qué es una API"></video></div>
+    <div class="nota" data-mano="grabado sin cortes" data-alto="19"></div>
+  </div>
+
+  <section>
+    <h2>qué hace</h2>
+    <ul class="lista">
+      <li><b>contesta</b><span>Dices «hey jarvis» y la pregunta. Lo normal es que empiece a hablar entre 1,3 y 2 segundos después de que te calles.</span></li>
+      <li><b>hace encargos</b><span>Mira el correo, el calendario o Notion, o busca en internet. Mientras, puedes seguir preguntándole.</span></li>
+      <li><b>te avisa</b><span>«Llámame en veinte minutos» y suena en la pantalla.</span></li>
+      <li><b>pide permiso</b><span>Leer lo hace solo. Para enviar, crear o borrar te pregunta antes.</span></li>
+      <li><b>no hace</b><span>No lee tu WhatsApp: escribe el mensaje y lo envías tú. Tampoco funciona con el PC apagado.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>qué necesitas</h2>
+    <ul class="lista">
+      <li><b>un PC con Windows</b><span>Windows 10 u 11. En Mac o Linux no está probado.</span></li>
+      <li><b>Claude de pago</b><span>El plan Pro o uno superior: el gratis no incluye <a href="https://code.claude.com/docs/en/setup">Claude Code</a>, que es lo que usa por dentro. No se paga nada aparte, pero gasta de los límites de tu plan. Las cuentas de Claude son para mayores de 18.</span></li>
+      <li><b>sitio en el disco</b><span>Alrededor de 1 GB. Con gráfica NVIDIA, unos 3 GB.</span></li>
+      <li><b>gráfica NVIDIA</b><span>Opcional. Con ella entiende la voz al momento; sin ella tarda unos dos segundos más.</span></li>
+      <li><b>un micrófono</b><span>El del portátil o el de unos auriculares.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>móntalo</h2>
+    <ol class="pasos">
+      <li><div class="num" data-mano="1" data-alto="46"></div><div>
+        <h3>instala Claude Code</h3>
+        <p>Abre el menú Inicio, escribe <b>powershell</b> y pulsa Intro. En la ventana que sale, pega esto y pulsa Intro:</p>
+        <div class="cmd"><code>irm https://claude.ai/install.ps1 | iex</code><button type="button">copiar</button></div>
+        <p>Cuando acabe, cierra la ventana, abre otra e inicia sesión. Se abre el navegador para que entres en tu cuenta:</p>
+        <div class="cmd"><code>claude auth login</code><button type="button">copiar</button></div>
+      </div></li>
+
+      <li><div class="num" data-mano="2" data-alto="46"></div><div>
+        <h3>instala Node y Python</h3>
+        <p>Son los programas que ejecutan el código. En la misma ventana, uno detrás de otro:</p>
+        <div class="cmd"><code>winget install OpenJS.NodeJS.LTS</code><button type="button">copiar</button></div>
+        <div class="cmd"><code>winget install Python.Python.3.12</code><button type="button">copiar</button></div>
+      </div></li>
+
+      <li><div class="num" data-mano="3" data-alto="46"></div><div>
+        <h3>descarga jarvis</h3>
+        <p><a href="https://github.com/canxcoding/jarvis/archive/refs/heads/main.zip">Descarga el ZIP</a>, haz clic derecho en él y elige <b>Extraer todo</b>. Guarda la carpeta donde no la vayas a mover, por ejemplo en Documentos.</p>
+        <p>El código entero está en <a href="https://github.com/canxcoding/jarvis">GitHub</a>, por si quieres leerlo antes de abrir nada.</p>
+      </div></li>
+
+      <li><div class="num" data-mano="4" data-alto="46"></div><div>
+        <h3>doble clic en Preparar Jarvis</h3>
+        <p>Mira qué falta en tu PC y te pregunta antes de descargar cada cosa. Windows puede avisarte de que el archivo viene de internet; si quieres ver qué hace, ábrelo con el Bloc de notas.</p>
+        <p>Cuando todo está bien, sale esto:</p>
+        <div class="salida">ok  Node 22.21.0
+ok  Claude Code 2.1.353, con la sesión iniciada
+ok  Python 3.12.10
+ok  Oído en la tarjeta gráfica
+ok  Te llama Alex (se cambia en datos/config.json)
+
+Todo listo. Doble clic en «Encender Jarvis.cmd».</div>
+      </div></li>
+
+      <li><div class="num" data-mano="5" data-alto="46"></div><div>
+        <h3>doble clic en Encender Jarvis</h3>
+        <p>Se abren la app y una ventana negra. La negra es el cerebro: mientras esté abierta, funciona, y si la cierras, se apaga.</p>
+        <p>Toca el micrófono, dale permiso y pregúntale algo. En ajustes puedes activar <b>hey jarvis</b> para no tener que tocar nada, y elegir la voz.</p>
+        <div class="marco"><img src="ajustes.jpg" width="1280" height="646" loading="lazy" alt="Los ajustes de Jarvis: hey jarvis, voz, ritmo, en silencio, que me llame, instalar la app y conectar el móvil"></div>
+      </div></li>
+
+      <li><div class="num" data-mano="6" data-alto="46"></div><div>
+        <h3>conecta tu correo y lo demás</h3>
+        <p>Entra en <a href="https://claude.ai/customize/connectors">claude.ai, en conectores</a>, y añade los que quieras: Gmail, Google Calendar, Notion o Google Drive. Apaga Jarvis, enciéndelo otra vez y ya los ve.</p>
+        <p>Si algo va a cambiar, sale una tarjeta como esta y decides tú:</p>
+        <div class="marco"><img src="permiso.jpg" width="1280" height="646" loading="lazy" alt="Jarvis pregunta «¿lo apunto?» antes de crear un evento, con los botones no y sí"></div>
+      </div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>hazlo tuyo</h2>
+    <ul class="lista">
+      <li><b>tu nombre</b><span>En <code>datos/config.json</code>. Ábrelo con el Bloc de notas.</span></li>
+      <li><b>tus palabras</b><span>Si no entiende un nombre o una marca, añádelo ahí como <code>"palabras": "Notion, tu marca, tu perro"</code>.</span></li>
+      <li><b>cómo habla</b><span>En <code>cerebro/rapido.mjs</code>, arriba del todo, está escrito en español cómo es y cómo contesta.</span></li>
+      <li><b>cómo se ve</b><span>Los colores están al principio de <code>docs/css/app.css</code>.</span></li>
+      <li><b>lo que se te ocurra</b><span>Abre una terminal en la carpeta, escribe <code>claude</code> y pídeselo con tus palabras.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>en el móvil</h2>
+    <p>Está programado, pero todavía no se ha probado con un móvil de verdad. Si lo intentas, es así:</p>
+    <ol class="pasos" style="margin-top:44px">
+      <li><div class="num" data-mano="1" data-alto="46"></div><div><h3>instala Tailscale</h3><p>En el PC y en el móvil, con la misma cuenta. Es una red privada entre tus aparatos, gratis para uso personal: <a href="https://tailscale.com/download">tailscale.com/download</a>.</p></div></li>
+      <li><div class="num" data-mano="2" data-alto="46"></div><div><h3>doble clic en Conectar movil</h3><p>En el PC, una sola vez. Si sale un enlace, ábrelo y permite HTTPS.</p></div></li>
+      <li><div class="num" data-mano="3" data-alto="46"></div><div><h3>lee el código</h3><p>En Jarvis, ajustes, <b>conectar el móvil</b>. Escanéalo con la cámara: vale para una vez y caduca a los diez minutos.</p></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>ten cuidado con esto</h2>
+    <ul class="lista">
+      <li><b>la carpeta datos</b><span>No la compartas ni la subas a ningún sitio. Ahí están tus llaves, lo que recuerda de ti y tus encargos.</span></li>
+      <li><b>el botón de sí</b><span>Lee la tarjeta antes de tocarlo, sobre todo si es para enviar algo.</span></li>
+      <li><b>las voces «por internet»</b><span>Suenan mejor, pero mandan a Microsoft el texto que leen. Las demás no salen de tu PC.</span></li>
+      <li><b>es solo para ti</b><span>Funciona con tu cuenta de Claude, que es personal. No lo uses para dar servicio a otras personas.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>si algo falla</h2>
+    <details><summary>dice que falta Node, Python o Claude Code y ya lo he instalado</summary><p>Cierra todas las ventanas negras y abre otra vez «Preparar Jarvis». Windows no ve un programa nuevo hasta que abres una ventana nueva.</p></details>
+    <details><summary>no me oye</summary><p>Mira que el navegador tenga permiso para usar el micrófono y que en la ventana negra ponga «oído · listo». Mientras lo arreglas, puedes escribirle.</p></details>
+    <details><summary>me oye, pero tarda</summary><p>Si en la ventana negra pone «procesador», no está usando la gráfica. Con una NVIDIA, abre otra vez «Preparar Jarvis» y acepta la pieza que te ofrece. Alguna vez tarda Claude unos cinco segundos; entonces dice «un segundo».</p></details>
+    <details><summary>no ve mi correo o mi Notion</summary><p>Comprueba que está conectado en <a href="https://claude.ai/customize/connectors">claude.ai</a> con la misma cuenta que usaste en el paso 1, y vuelve a encender Jarvis.</p></details>
+    <details><summary>dice que he llegado al límite</summary><p>Es el límite de tu plan de Claude, el mismo que usas en el chat. Se recupera solo: en unas horas o, si es el semanal, cuando empieza la semana siguiente.</p></details>
+  </section>
+
+  <footer>
+    <p>Ideas de <a href="https://github.com/adewaskar/jarvis">adewaskar/jarvis</a> y <a href="https://github.com/sosoj92/jarvis-assistant-vocal">sosoj92/jarvis-assistant-vocal</a>. El código está escrito desde cero, con Claude.</p>
+    <div class="nota" data-mano="canx" data-alto="34" style="margin-top:36px"></div>
+  </footer>
+</main>
+<script type="module">
+import { mano } from "../js/mano.js";
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mira = new IntersectionObserver((v) => v.forEach((e) => { if (e.isIntersecting) { e.target.classList.replace("espera", "escribe"); mira.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
+document.querySelectorAll("[data-mano]").forEach((d, i) => {
+  const s = mano(d.dataset.mano, +d.dataset.alto || 18, i + 3);
+  s.style.setProperty("--dura", Math.min(1.8, .35 + d.dataset.mano.length * .07) + "s");
+  if (!quieto) { s.classList.add("espera"); mira.observe(s); }
+  d.append(s);
+});
+if (quieto) { const v = document.querySelector("video"); v.autoplay = false; v.pause(); }
+document.querySelectorAll(".cmd button").forEach((b) => b.onclick = async () => {
+  const c = b.previousElementSibling;
+  try { await navigator.clipboard.writeText(c.textContent); b.textContent = "copiado"; }
+  catch { getSelection().selectAllChildren(c); b.textContent = "ctrl + c"; }
+  setTimeout(() => { b.textContent = "copiar"; }, 1600);
+});
+</script>
+</body>
+</html>
