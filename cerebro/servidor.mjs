@@ -14,7 +14,7 @@ import { avisar as empujar, clavePublica, direccionBuena } from "./avisos.mjs";
 
 const APP = path.join(AQUI, "..", "docs");
 const SECRETO = randomBytes(24).toString("hex"); // entre este servidor y su puente de permisos
-const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".wav": "audio/wav" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".woff2": "font/woff2", ".wav": "audio/wav" };
 
 // ── Aparatos conectados: a cada uno le llega lo que va pasando ──
 const oyentes = new Map(); // id del aparato → conexiones abiertas
