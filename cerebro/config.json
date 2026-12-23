@@ -1,0 +1,7 @@
+{
+  "puerto": 5190,
+  "modeloRapido": "haiku",
+  "modeloEncargos": "sonnet",
+  "conexiones": ["Gmail", "Google_Calendar", "Notion", "Google_Drive"],
+  "webs": ["https://canxcoding.github.io"]
+}

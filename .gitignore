@@ -1,0 +1,4 @@
+datos/
+docs/prueba-voz/
+*.log
+__pycache__/

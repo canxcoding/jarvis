@@ -1,0 +1,62 @@
+"""El oído: pasa voz a texto en la tarjeta gráfica del PC. Nada de lo que oye sale de aquí.
+
+Se queda encendido. Recibe una línea por frase (audio en base64) y contesta otra con el texto.
+"""
+import base64
+import ctypes
+import json
+import os
+import sys
+
+import numpy as np
+
+RESOLVE = r"C:\Program Files\Blackmagic Design\DaVinci Resolve"
+
+
+def preparar_grafica():
+    # faster-whisper necesita dos piezas de NVIDIA que ya trae DaVinci Resolve.
+    if not os.path.isdir(RESOLVE):
+        return
+    os.add_dll_directory(RESOLVE)
+    os.environ["PATH"] = RESOLVE + os.pathsep + os.environ["PATH"]
+    for pieza in ("cublasLt64_12.dll", "cublas64_12.dll"):
+        try:
+            ctypes.WinDLL(os.path.join(RESOLVE, pieza))
+        except OSError:
+            pass
+
+
+def cargar():
+    from faster_whisper import WhisperModel
+    silencio = np.zeros(16000, dtype=np.float32)
+    for nombre, sitio, tipo in (("large-v3-turbo", "cuda", "float16"), ("small", "cpu", "int8")):
+        try:
+            modelo = WhisperModel(nombre, device=sitio, compute_type=tipo, local_files_only=True)
+            list(modelo.transcribe(silencio, language="es", beam_size=1)[0])  # la primera vez es la lenta
+            return modelo, sitio
+        except Exception as error:  # sin gráfica se prueba con el procesador
+            print(json.dumps({"aviso": f"{sitio}: {error}"[:200]}), flush=True)
+    return None, None
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    preparar_grafica()
+    modelo, sitio = cargar()
+    print(json.dumps({"listo": bool(modelo), "sitio": sitio}), flush=True)
+    if not modelo:
+        return
+    for linea in sys.stdin:
+        pedido = json.loads(linea)
+        try:
+            audio = np.frombuffer(base64.b64decode(pedido["audio"]), dtype="<i2").astype(np.float32) / 32768
+            trozos, _ = modelo.transcribe(
+                audio, language="es", beam_size=1, vad_filter=True, condition_on_previous_text=False,
+                initial_prompt="Hey Jarvis, oye Jarvis.", without_timestamps=True)
+            texto = " ".join(t.text.strip() for t in trozos if t.no_speech_prob < 0.7).strip()
+            print(json.dumps({"id": pedido["id"], "texto": texto}, ensure_ascii=False), flush=True)
+        except Exception as error:
+            print(json.dumps({"id": pedido["id"], "error": str(error)[:200]}), flush=True)
+
+
+main()
