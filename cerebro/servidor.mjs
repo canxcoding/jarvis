@@ -78,7 +78,9 @@ setInterval(() => {
 
 // ── Red ──
 let direccionMovil = null; // nombre de este PC dentro de Tailscale, si está instalado
+let mirado = 0;
 function mirarTailscale() {
+  mirado = Date.now();
   return new Promise((bien) => {
     const exe = ["C:\\Program Files\\Tailscale\\tailscale.exe", "tailscale"].find((x) => x === "tailscale" || fs.existsSync(x));
     execFile(exe, ["status", "--json"], { windowsHide: true, timeout: 5000 }, (error, sale) => {
@@ -166,8 +168,8 @@ const API = {
   "POST /api/olvidar": async (req, res) => { const { id } = await enJson(req); llaves.olvidar(id); for (const o of oyentes.get(id) || []) o.res.end(); json(res, {}); },
   "POST /api/enlace": async (req, res) => {
     await mirarTailscale();
-    const pc = direccionMovil && `https://${direccionMovil}`;
-    json(res, { pc, enlace: pc && (WEB ? `${WEB.href}#pc=${direccionMovil}&codigo=${llaves.nuevoCodigo()}` : `${pc}/#codigo=${llaves.nuevoCodigo()}`) });
+    const pc = direccionMovil && `https://${direccionMovil}`, codigo = pc && llaves.nuevoCodigo();
+    json(res, { pc, codigo: WEB ? null : codigo, enlace: pc && (WEB ? `${WEB.href}#pc=${direccionMovil}&codigo=${codigo}` : `${pc}/#codigo=${codigo}`) });
   },
 };
 
@@ -180,6 +182,8 @@ const servidor = http.createServer(async (req, res) => {
       req.socket.setTimeout(0);
       return json(res, await encargos.permiso(await enJson(req)));
     }
+    // Tailscale puede arrancar después que Jarvis: si llega el móvil y aún no sé mi dirección, la vuelvo a mirar.
+    if (!sitioBueno(req.headers.host) && req.headers.host?.endsWith(".ts.net") && Date.now() - mirado > 5000) await mirarTailscale();
     if (!sitioBueno(req.headers.host)) return json(res, { error: "No" }, 403);
     if (origen) {
       if (!origenBueno(origen)) return json(res, { error: "No" }, 403);

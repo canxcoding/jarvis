@@ -214,8 +214,19 @@ async function alCambiar(si, fuera) {
   }
   dentro = si; cuerpo.classList.toggle("dentro", si);
   $("donde").textContent = si ? "en línea" : fuera ? "sin conectar" : "pc apagado";
-  if (fuera) escribir("abre jarvis en el pc y escanea su código.", true); else if (!si && !dicho) escribir("el pc no contesta. ¿está encendido?", true);
+  if (fuera) pedirCodigo(); else if (!si && !dicho) escribir("el pc no contesta. ¿está encendido?", true);
   pintarTarjetas(); pintarLuz();
+}
+// Este aparato aún no tiene llave: la barra de escribir sirve para meter el código del PC.
+function pedirCodigo(aviso) {
+  cuerpo.classList.add("fuera"); $("donde").textContent = "sin conectar"; $("texto").placeholder = "código del pc";
+  escribir(aviso || "abre jarvis en el pc y escanea su código, o escríbelo aquí.", true);
+}
+async function meterCodigo(texto) {
+  const fallo = await pc.entrar(texto);
+  if (fallo || !pc.listo) return pedirCodigo(fallo);
+  cuerpo.classList.remove("fuera"); $("texto").placeholder = "dile algo"; escribir("", true); dicho = "";
+  pc.escuchar(alLlegar, alCambiar);
 }
 const saludo = () => { const h = new Date().getHours(); return h < 6 ? "¿todavía en pie?" : h < 13 ? "buenos días." : h < 21 ? "buenas." : "buenas noches."; };
 
@@ -242,7 +253,7 @@ $("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.map((e)
 $("b-ajustes").onclick = async () => {
   $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
   $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : " · natural, por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
-  $("b-movil").hidden = !dentro || movil.matches; $("movil").hidden = true;
+  $("b-movil").hidden = !dentro || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname); $("movil").hidden = true;
   abrir($("d-ajustes"));
   if (!dentro) return;
   $("memoria").value = (await pc.json("memoria")).texto; pintarAparatos();
@@ -267,9 +278,9 @@ async function pintarAparatos() {
   $("aparatos").replaceChildren(...(await pc.json("aparatos")).map((a) => { const f = crea("div", "aparato"), b = crea("button", "", "quitar"); b.onclick = async () => { await pc.json("olvidar", { cuerpo: { id: a.id } }); f.remove(); }; f.append(crea("span", "", `${a.nombre}, ${new Date(a.creado).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`), b); return f; }));
 }
 $("b-movil").onclick = async () => {
-  const caja = $("movil"), { enlace } = await pc.json("enlace", { cuerpo: {} });
+  const caja = $("movil"), { enlace, codigo } = await pc.json("enlace", { cuerpo: {} });
   caja.hidden = false;
-  if (enlace) { const { dibujarQR } = await import("./qr.js"); caja.replaceChildren(dibujarQR(enlace), crea("p", "nada", "escanéalo con la cámara del móvil. vale para una vez, durante diez minutos.")); return; }
+  if (enlace) { const { dibujarQR } = await import("./qr.js"); caja.replaceChildren(dibujarQR(enlace), crea("p", "nada", "escanéalo con la cámara del móvil. vale para una vez, durante diez minutos.")); if (codigo) caja.append(crea("p", "nada", "o escríbelo en la app del móvil:"), crea("p", "codigo", codigo)); return; }
   const ol = crea("ol"); // aún no hay red privada entre el PC y el móvil
   for (const t of ["instala Tailscale en el pc y en el móvil, con la misma cuenta.", "en el pc, abre «Conectar movil.cmd» en la carpeta de jarvis.", "vuelve aquí y dale otra vez a conectar el móvil."]) ol.append(crea("li", "", t));
   caja.replaceChildren(ol);
@@ -280,9 +291,9 @@ $("b-instalar").onclick = async () => { await instalar?.prompt(); $("b-instalar"
 // ── Manos a la obra ──
 (function latir(t = 0) { if (boca.hablando) luz.nivel = boca.nivel(t); else if (llamadaDe) luz.nivel = .35 + .3 * Math.max(0, Math.sin(t * .0033)); else if (escribiendo) luz.nivel = .3; else if (!micro.abierto) luz.nivel = 0; requestAnimationFrame(latir); })();
 $("tocar").onclick = tocar;
-$("b-voz").onclick = () => ($("texto").value.trim() && !boca.hablando ? $("barra").requestSubmit() : tocar());
+$("b-voz").onclick = () => (cuerpo.classList.contains("fuera") && !$("texto").value.trim() ? $("texto").focus() : $("texto").value.trim() && !boca.hablando ? $("barra").requestSubmit() : tocar());
 $("texto").oninput = pintarLuz;
-$("barra").onsubmit = (e) => { e.preventDefault(); const t = $("texto").value.trim(); if (!t) return; $("texto").value = ""; pintarLuz(); mandar(t); };
+$("barra").onsubmit = (e) => { e.preventDefault(); const t = $("texto").value.trim(); if (!t) return; $("texto").value = ""; pintarLuz(); cuerpo.classList.contains("fuera") ? meterCodigo(t) : mandar(t); };
 addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && dentro && !e.target.closest("input, textarea, select, button, summary, dialog")) { e.preventDefault(); tocar(); } });
 addEventListener("resize", colocar); new ResizeObserver(colocar).observe($("tarjetas"));
 document.addEventListener("visibilitychange", () => { if (dentro) pc.json("visible", { cuerpo: { si: !document.hidden } }).catch(() => {}); });
@@ -291,4 +302,4 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 const fallo = await pc.entrar();
 if (pc.listo) pc.escuchar(alLlegar, alCambiar);
-else { $("donde").textContent = "sin conectar"; escribir(fallo || "abre jarvis en el pc y escanea su código.", true); }
+else pedirCodigo(fallo);

@@ -9,11 +9,13 @@ export const pc = {
   olvidar() { G.removeItem(clave("llave")); },
 
   // El QR del PC trae su dirección y un código de un solo uso. Se cambia por la llave y se borra de la barra.
-  async entrar() {
-    const h = new URLSearchParams(location.hash.slice(1)), codigo = h.get("codigo"), dir = h.get("pc");
+  // También se puede escribir a mano: en iPhone, la app instalada no comparte la llave con Safari.
+  async entrar(escrito) {
+    const h = new URLSearchParams(!escrito ? location.hash.slice(1) : escrito.includes("#") ? escrito.split("#")[1] : { codigo: escrito.toLowerCase().replace(/[^a-z0-9]/g, "") });
+    const codigo = h.get("codigo"), dir = h.get("pc") || this.base?.replace("https://", "");
     if (!codigo) return null;
     history.replaceState(null, "", location.pathname);
-    if (!enCasa) { if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(dir || "")) return "Ese código no es de un Jarvis."; G.setItem(clave("pc"), `https://${dir}`); }
+    if (!enCasa) { if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(dir || "")) return "Pega el enlace entero del PC, no solo el código."; G.setItem(clave("pc"), `https://${dir}`); }
     const nombre = /Android/.test(navigator.userAgent) ? "móvil" : /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : "este pc";
     try {
       const r = await fetch(this.base + "/api/entrar", { method: "POST", body: JSON.stringify({ codigo, nombre }) }), j = await r.json();
