@@ -11,6 +11,8 @@ import * as noche from "./noche.mjs";
 import * as chats from "./chats.mjs";
 import { ideas, quedarse, guardadas, olvidarIdea } from "./contenido.mjs";
 import { vigilar, copiar } from "./camaras.mjs";
+import { queToca, lanzamiento, ponerLanzamiento, cuando } from "./lanzamientos.mjs";
+import { conMetodo, nombres } from "./metodo.mjs";
 import { puente } from "./davinci.mjs";
 import { revisar as revisarPiezas, despierto } from "./taller.mjs";
 import { traerAgenda, escribirPizarra, refrescar, buscarCiudad, ciudad, ponerCiudad } from "./pizarra.mjs";
@@ -88,6 +90,8 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
     temas: (t, para) => noche.pasarRadar(equipo, "tema", false, para),
     canales: (t, para) => noche.pasarRadar(equipo, "referente", false, para),
     radar: (t, para) => { const c = radar.radar().canales, o = ["tema", "referente"].filter((x) => c.some((y) => y.origen === x)); if (!o.length) throw new Error("Dime antes tus temas o tus canales de referencia, en Radar temas."); return o.map((x) => noche.pasarRadar(equipo, x, false, para))[0]; },
+    lanzamientos: (t, para) => queToca(equipo, false, para, t),
+    lanzamiento: (t, para) => queToca(equipo, false, para, t),
     analitica: (t, para) => noche.estudiarNoche(equipo, false, para),
     descubrir: (t, para) => equipo.nueva("temas", "buscando canales de tus temas", async (h) => { const n = await radar.descubrir(h); return { titulo: n.length ? `${n.length} canales nuevos en el radar` : "no he encontrado canales nuevos", nota: n.join(", "), datos: { canales: n } }; }, { para }),
     taller: (t, para) => equipo.nueva("taller", "comprobando las piezas", async () => { const p = await taller(), mal = p.filter((x) => !x.bien); return { titulo: mal.length ? `falla ${mal.map((x) => x.nombre).join(", ")}` : "todo funciona", nota: p.map((x) => `${x.nombre}: ${x.dato}`).join("\n"), datos: { piezas: p } }; }, { para }),
@@ -114,7 +118,7 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
 
   // Lo que puede pedir la pantalla de la oficina.
   const API = {
-    "GET /api/equipo": () => ({ ...equipo.foto(), noche: noche.noche(), radar: radar.deHoy().slice(0, 6).map((v) => ({ id: v.id, titulo: v.titulo, veces: v.veces })), listo: { temas: radar.radar().temas.length > 0, canales: radar.radar().canales.length, ciudad: ciudad()?.nombre || null, notion: Boolean(leer("notion.json", null)?.fuente), mio: radar.radar().mio?.nombre || null } }),
+    "GET /api/equipo": () => ({ ...equipo.foto(), noche: noche.noche(), radar: radar.deHoy().slice(0, 6).map((v) => ({ id: v.id, titulo: v.titulo, veces: v.veces })), listo: { temas: radar.radar().temas.length > 0, canales: radar.radar().canales.length, ciudad: ciudad()?.nombre || null, notion: Boolean(leer("notion.json", null)?.fuente), mio: radar.radar().mio?.nombre || null, lanzamiento: lanzamiento() && `${lanzamiento().que}: ${cuando()}` }, metodo: Object.fromEntries(conMetodo().map((a) => [a, nombres(a)])) }),
     "POST /api/pedir": ({ quien, texto, extra }, yo) => ({ id: pedir(String(quien), texto, yo.id, extra && { id: extra.id, url: extra.url })?.id }),
     "POST /api/resolver": async ({ id, si, extra }) => { if (!(await equipo.resolver(id, si === true, extra))) throw new Error("Eso ya estaba resuelto."); return {}; },
     // Una tarea con sus vídeos y sus fotos, para poder revisarla en la pantalla.
@@ -136,6 +140,8 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
     "POST /api/referencia": ({ id, borrar }) => { if (borrar) { refs.borrar(id); return {}; } const r = refs.una(id); if (!r) throw new Error("Esa referencia ya no está."); return { ...r, foto: pase(refs.fotoDe(id)) }; },
     "GET /api/ideas": () => guardadas(),
     "POST /api/ideas": ({ quitar }) => { olvidarIdea(quitar); return guardadas(); },
+    "GET /api/lanzamiento": () => lanzamiento() || {},
+    "POST /api/lanzamiento": (que) => { const x = ponerLanzamiento(que); avisar(); return x || {}; },
     "GET /api/videos": () => ({ carpeta: montaje.VIDEOS, davinci: puente(), videos: montaje.proyectos() }),
     "POST /api/video": ({ titulo, id, abrir }) => { if (titulo) return { id: montaje.crearProyecto(titulo) }; const p = montaje.proyectos().find((x) => x.id === id); if (!p) throw new Error("Ese vídeo no existe."); if (abrir) { montaje.abrirCarpeta(id); return {}; } return vista(p); },
     "GET /api/taller": () => taller(),

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pensar, leer, guardar, DATOS, NOMBRE } from "./claude.mjs";
+import { metodo } from "./metodo.mjs";
 import { ficha, hoja, cortes, sonido, transcribir, correr } from "./ver.mjs";
 
 export const CARPETA = path.join(DATOS, "referencias"), TRABAJO = path.join(DATOS, "trabajo"), APRENDIDO = path.join(DATOS, "aprendido.md");
@@ -85,7 +86,7 @@ export async function estudiar({ url, archivo, nota = "" }, { paso, corta }) {
     const d = await desmontar(video, carpeta, { paso, corta });
     paso("entendiendo cómo está hecho");
     const r = await pensar({ corta, sistema: MIRADA, imagenes: d.imagenes, esquema: ESTUDIO,
-      texto: `La primera imagen es el vídeo entero. Las demás son momentos de ocho décimas, fotograma a fotograma, para que veas los efectos y las transiciones por dentro.\n\nMEDIDAS\n${d.medidas}\n\n${nota ? `Lo que le ha llamado la atención: ${nota.slice(0, 600)}\n\n` : ""}CATÁLOGO (lo que ya ha estudiado antes): ${listar().slice(0, 60).map((x) => `«${x.titulo}»: ${x.efectos.join(", ")}`).join(" · ") || "vacío"}\n\nEstúdialo y explica cómo se hace.` });
+      texto: `${metodo("referencias")}La primera imagen es el vídeo entero. Las demás son momentos de ocho décimas, fotograma a fotograma, para que veas los efectos y las transiciones por dentro.\n\nMEDIDAS\n${d.medidas}\n\n${nota ? `Lo que le ha llamado la atención: ${nota.slice(0, 600)}\n\n` : ""}CATÁLOGO (lo que ya ha estudiado antes): ${listar().slice(0, 60).map((x) => `«${x.titulo}»: ${x.efectos.join(", ")}`).join(" · ") || "vacío"}\n\nEstúdialo y explica cómo se hace.` });
     const ref = { id, url: url || null, nota, creado: Date.now(), medidas: d.datos, ...r };
     guardar(`referencias/${id}.json`, ref);
     fs.copyFileSync(d.imagenes[0], path.join(CARPETA, id + ".jpg"));
@@ -116,7 +117,7 @@ export async function apuntar(v, { paso, corta }) {
     }
     paso("pensando por qué funciona");
     const r = await pensar({ corta, esfuerzo: "low", sistema: MIRADA, imagenes, esquema: APUNTE,
-      texto: `Este vídeo lleva ${v.visitas.toLocaleString("es-ES")} visitas: ${v.veces} veces lo normal en su canal (${v.normal?.toLocaleString("es-ES")}).\nCanal: ${v.canal}\nTítulo: ${v.titulo}\nPublicado: ${new Date(v.publicado).toLocaleDateString("es-ES")}\nDescripción: ${v.descripcion}\n\n${d ? `La primera imagen es la miniatura; la segunda, el vídeo entero.\nMEDIDAS\n${d.medidas}` : "Solo tienes la miniatura y la ficha: no has podido ver el vídeo. No supongas cómo es por dentro."}` });
+      texto: `${metodo("analitica")}Este vídeo lleva ${v.visitas.toLocaleString("es-ES")} visitas: ${v.veces} veces lo normal en su canal (${v.normal?.toLocaleString("es-ES")}).\nCanal: ${v.canal}\nTítulo: ${v.titulo}\nPublicado: ${new Date(v.publicado).toLocaleDateString("es-ES")}\nDescripción: ${v.descripcion}\n\n${d ? `La primera imagen es la miniatura; la segunda, el vídeo entero.\nMEDIDAS\n${d.medidas}` : "Solo tienes la miniatura y la ficha: no has podido ver el vídeo. No supongas cómo es por dentro."}` });
     aprender(r.aprendizaje, v.titulo);
     return { ...r, visto: d ? "vídeo entero" : "ficha y miniatura" };
   } finally { fs.rmSync(carpeta, { recursive: true, force: true }); }

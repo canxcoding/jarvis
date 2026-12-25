@@ -7,6 +7,7 @@ import { config, DATOS } from "./claude.mjs";
 import { correr } from "./ver.mjs";
 import { VIDEOS, proyectos, carpeta, leerPlan } from "./montaje.mjs";
 import { puente } from "./davinci.mjs";
+import { repaso, conMetodo } from "./metodo.mjs";
 
 const dias = (v) => { const m = v.match(/(\d{4})\.(\d{2})\.(\d{2})/); return m ? Math.round((Date.now() - new Date(+m[1], m[2] - 1, +m[3])) / 86400e3) : 0; };
 const prueba = async (nombre, hacer, arreglo) => { try { return { nombre, bien: true, dato: await hacer() }; } catch (e) { return { nombre, bien: false, dato: e.message, arreglo }; } };
@@ -18,6 +19,7 @@ export async function revisar(equipo, { oido, movil }) {
     prueba("yt-dlp", async () => { const v = (await correr("yt-dlp", ["--version"], { espera: 20000 })).trim(), d = dias(v); if (d > 120) throw new Error(`tiene ${d} días`); return v; }, "Sirve para traer las referencias. Se pone al día con: yt-dlp -U"),
     prueba("disco", async () => { let c = VIDEOS; while (!fs.existsSync(c)) c = path.dirname(c); const s = fs.statfsSync(c), g = s.bavail * s.bsize / 1e9; if (g < 40) throw new Error(`quedan ${Math.round(g)} GB`); return `${Math.round(g)} GB libres`; }, "Haz sitio antes de copiar otra cámara."),
   ]);
+  if (conMetodo().length) piezas.push(await prueba("tu método", async () => repaso(), "Mira en datos/config.json, en «metodo», si has cambiado esa nota de sitio o de nombre."));
   const p = puente();
   if (p.posible) piezas.push({ nombre: "davinci", bien: true, apagado: !p.vivo, dato: p.vivo ? "conectado" : "sin conectar", linea: p.linea });
   piezas.push({ nombre: "móvil", bien: true, apagado: !movil(), dato: movil() ? "conectado" : "sin conectar" });

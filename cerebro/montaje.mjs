@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { config, pensar, NOMBRE, DATOS, AQUI } from "./claude.mjs";
+import { metodo } from "./metodo.mjs";
 import { ficha, ff, hoja, transcribir, correr } from "./ver.mjs";
 import { leerAprendido } from "./referencias.mjs";
 import { enDaVinci, instalarLook } from "./davinci.mjs";
@@ -143,7 +144,8 @@ export async function primerCorte(id, h) {
   const total = p.clips.reduce((n, c) => n + c.frases.length, 0);
   if (!total) throw new Error("No he oído a nadie hablar en estos clips. El primer corte lo hago a partir de lo que se dice.");
   h.paso("decidiendo qué se queda");
-  const r = await pensar({ corta: h.corta, sistema: OFICIO(), esquema: ORDEN, texto: `Vídeo: ${id}. Esto es todo lo grabado:\n\n${guion(p)}\n\nHaz el primer corte.` });
+  const suyo = metodo("editor") && " Sus notas te sirven para elegir entre tomas y para ver si el principio engancha, no para quitar contenido: lo que tú cambiarías lo dices en la nota y lo decide " + NOMBRE + ".";
+  const r = await pensar({ corta: h.corta, sistema: OFICIO(), esquema: ORDEN, texto: `${metodo("editor")}Vídeo: ${id}. Esto es todo lo grabado:\n\n${guion(p)}\n\nHaz el primer corte.${suyo}` });
   return acabar(id, p, version(p, r.orden, { quitadas: r.quitadas, nota: r.nota, pedido: "primer corte" }), h, total);
 }
 export async function cambiar(id, pedido, h) {
@@ -176,7 +178,7 @@ export async function proponerRecursos(id, h) {
   fs.mkdirSync(fotos, { recursive: true });
   for (const c of sueltos) hojas.push(await hoja(path.join(base, c.nombre), path.join(fotos, `${c.id}.jpg`), { dura: c.duracion, cuantos: 5, columnas: 5, ancho: c.alto > c.ancho ? 130 : 220 }));
   const suena = v.orden.map((x) => p.clips.flatMap((c) => c.frases).find((f) => f.id === x)).map((f) => `${f.id} (${(f.a - f.de).toFixed(1)} s) ${f.texto}`).join("\n");
-  const r = await pensar({ corta: h.corta, sistema: OFICIO(), imagenes: hojas, texto: `Hay ${sueltos.length} clips sin voz. Las imágenes van en este orden, cada una con cinco momentos del clip y su segundo escrito: ${sueltos.map((c) => `${c.id} (${c.duracion.toFixed(1)} s)`).join(", ")}.\n\nEsto es lo que se oye en el corte:\n${suena}\n\nPropón qué plano pondrías encima de qué frase. Solo cuando la imagen cuente lo mismo que la frase o la mejore. No tapes la primera frase ni los momentos en que habla de sí mismo a cámara.`,
+  const r = await pensar({ corta: h.corta, sistema: OFICIO(), imagenes: hojas, texto: `${metodo("editor")}Hay ${sueltos.length} clips sin voz. Las imágenes van en este orden, cada una con cinco momentos del clip y su segundo escrito: ${sueltos.map((c) => `${c.id} (${c.duracion.toFixed(1)} s)`).join(", ")}.\n\nEsto es lo que se oye en el corte:\n${suena}\n\nPropón qué plano pondrías encima de qué frase. Solo cuando la imagen cuente lo mismo que la frase o la mejore. No tapes la primera frase ni los momentos en que habla de sí mismo a cámara.`,
     esquema: { type: "object", additionalProperties: false, required: ["propuestas"], properties: { propuestas: { type: "array", items: { type: "object", additionalProperties: false, required: ["frase", "clip", "desde", "dura", "por_que"], properties: { frase: { type: "string" }, clip: { type: "string" }, desde: { type: "number", description: "segundo del clip donde empieza" }, dura: { type: "number", description: "entre 1.5 y 5 segundos" }, por_que: { type: "string" } } } } } } });
   const textos = Object.fromEntries(p.clips.flatMap((c) => c.frases.map((f) => [f.id, f.texto])));
   p.propuestas = r.propuestas.filter((x) => v.orden.includes(x.frase) && sueltos.some((c) => c.id === x.clip)).sort((a, b) => v.orden.indexOf(a.frase) - v.orden.indexOf(b.frase)).slice(0, 14).map((x) => ({ ...x, texto: textos[x.frase] }));
@@ -203,7 +205,7 @@ export async function miniaturas(id, h) {
   }
   h.paso("pensando la miniatura");
   const tx = p.clips.flatMap((c) => c.frases), r = await pensar({ corta: h.corta, sistema: `Diseñas miniaturas y títulos de YouTube para ${NOMBRE}. Le gustan con aura: una imagen fuerte, poquísimo texto y ninguna promesa falsa. Escribes en español.`, imagenes: fotos,
-    texto: `Fotogramas numerados del 1 al ${fotos.length}, en este orden. En el vídeo se dice:\n${v.orden.map((x) => tx.find((f) => f.id === x)?.texto).join(" ").slice(0, 5000)}\n\nPropón tres miniaturas distintas entre sí.`,
+    texto: `${metodo("miniaturas")}Fotogramas numerados del 1 al ${fotos.length}, en este orden. En el vídeo se dice:\n${v.orden.map((x) => tx.find((f) => f.id === x)?.texto).join(" ").slice(0, 5000)}\n\nPropón tres miniaturas distintas entre sí.`,
     esquema: { type: "object", additionalProperties: false, required: ["propuestas"], properties: { propuestas: { type: "array", items: { type: "object", additionalProperties: false, required: ["fotograma", "texto", "titulo", "como"], properties: { fotograma: { type: "integer" }, texto: { type: "string", description: "texto en la miniatura, máximo 4 palabras, o vacío" }, titulo: { type: "string", description: "título del vídeo" }, como: { type: "string", description: "encuadre, dónde va el texto y qué se oscurece, en una frase" } } } } } } });
   const buenas = r.propuestas.filter((x) => x.fotograma >= 1 && x.fotograma <= fotos.length).slice(0, 3);
   return { titulo: `${id} · miniatura`, nota: "Tres ideas. Los fotogramas están en la carpeta claude/miniaturas del vídeo.", revisar: true, datos: { proyecto: id, miniaturas: buenas }, dice: "Tienes tres ideas de miniatura." };

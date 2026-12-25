@@ -13,5 +13,6 @@
   "respaldo": "",
   "tarjetas": [],
   "despierto": false,
-  "chats": {}
+  "chats": {},
+  "metodo": {}
 }

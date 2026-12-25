@@ -1,6 +1,6 @@
 // La oficina: la sala, la lista de departamentos y la mesa de cada uno. Tocas a alguien y ves en qué está y qué puedes pedirle.
 import { pc } from "./pc.js";
-import { pintar, punto, pies, ANCHO, ALTO, ZONAS, COLOR, LADO } from "./pixel.js";
+import { pintar, punto, pies, ANCHO, ALTO, ZONAS, COLOR, LADO, PUESTOS } from "./pixel.js";
 
 const $ = (id) => document.getElementById(id), G = localStorage;
 export const crea = (que, clase, texto) => { const e = document.createElement(que); if (clase) e.className = clase; if (texto !== undefined && texto !== null) e.textContent = texto; return e; };
@@ -26,7 +26,7 @@ function montarSala() {
     const t = crea("button", "o-tag", foto1.salas[id]); t.type = "button"; t.style.setProperty("--c", COLOR[id]); Object.assign(t.style, enSala(z.tag[0], z.tag[1]));
     t.onclick = () => acercar(id); $("o-carteles").append(t);
   }
-  for (const a of foto1.agentes) {
+  for (const a of foto1.agentes.filter((x) => PUESTOS[x.id])) { // si el pc es más nuevo que la app, puede haber alguien sin mesa todavía
     const [x, y] = pies(a.id), b = crea("button", "o-persona"); b.type = "button"; b.dataset.id = a.id;
     b.append(crea("i"), crea("span", "", a.nombre)); Object.assign(b.style, a.id === "alex" ? enSala(103.5, 107.5) : enSala(x + .5, y + .5));
     b.onclick = () => (a.id === "jarvis" ? alHablar() : ver(a.id)); $("o-carteles").append(b); carteles[a.id] = b;
@@ -65,7 +65,7 @@ export async function refrescar() {
   if (!abierta && !foto1) return;
   foto1 = await pide("equipo");
   if (!$("o-carteles").childElementCount) montarSala();
-  for (const a of foto1.agentes) { const b = carteles[a.id]; b.className = `o-persona ${clase(a)}`; b.setAttribute("aria-label", `${a.nombre}: ${a.estado}`); }
+  for (const a of foto1.agentes) { const b = carteles[a.id]; if (!b) continue; b.className = `o-persona ${clase(a)}`; b.setAttribute("aria-label", `${a.nombre}: ${a.estado}`); }
   const n = foto1.agentes.find((a) => a.id === "alex").revisar; $("b-alex").textContent = n ? `Alex · ${n}` : "Alex"; $("b-alex").classList.toggle("hay", n > 0);
   pintarPanel(true);
 }
@@ -104,8 +104,11 @@ export function ver(id) {
 function mesaDe(id) {
   const a = agente(id), cab = crea("div", "o-cab"), vuelve = boton("‹ departamentos", vistaEntera, "o-vuelve"); cab.style.setProperty("--c", COLOR[a.sala]);
   mete(cab, vuelve, crea("p", "o-sala-de", foto1.salas[a.sala]), crea("h2", "", a.nombre), crea("p", "o-oficio", a.oficio), estado(crea("p"), a));
-  return [cab, tareas(id), MESAS[id]?.() || ""];
+  return [cab, tareas(id), MESAS[id]?.() || "", ...notas(id)];
 }
+
+// Si le has dado notas tuyas, se ve cuáles está usando.
+const notas = (id) => { const l = foto1.metodo?.[id]; if (!l?.length) return []; const d = crea("details", "o-antes o-notas"); d.append(crea("summary", "", `trabaja con tus notas (${l.length})`), crea("p", "tenue", l.join(", "))); return [d]; };
 
 // ── Las tareas: en marcha, por revisar y las últimas ──
 function tareas(id) {
@@ -149,8 +152,13 @@ const REVISAR = {
     dentro.append(c.d, dos(boton("ninguno", () => resuelve(false)), boton("coloca los marcados", () => { const m = c.marcadas(); if (!m.length) throw new Error("Marca alguno primero."); return resuelve(true, { cuales: m }); }, "lleno")));
   },
   ideas: async ({ t, dentro, resuelve, dos }) => {
-    const c = casillas(t.datos.ideas, (x) => mete(crea("div"), crea("b", "", x.titulo), crea("small", "", x.formato), crea("p", "", x.gancho), crea("p", "", `Grabar: ${x.grabar}`), crea("p", "tenue", x.por_que)));
+    const c = casillas(t.datos.ideas, (x) => mete(crea("div"), crea("b", "", x.titulo), crea("small", "", [x.formato, x.tipo].filter(Boolean).join(" · ")), crea("p", "", x.gancho), crea("p", "", `Grabar: ${x.grabar}`), x.metodo && crea("p", "", x.metodo), crea("p", "tenue", x.por_que)));
     dentro.append(c.d, dos(boton("ninguna", () => resuelve(false)), boton("me las quedo", () => { const m = c.marcadas(); if (!m.length) throw new Error("Marca alguna primero."); return resuelve(true, { cuales: m }); }, "lleno")));
+  },
+  lanzamiento: async ({ t, dentro, resuelve, dos }) => {
+    const d = t.datos, caja = crea("div", "o-estudio"), p = (n, x) => x && mete(crea("section"), crea("h5", "", n), crea("p", "", x));
+    mete(caja, d.respuesta && crea("p", "", d.respuesta), mete(crea("section"), crea("h5", "", "hoy"), ...(d.hoy.length ? d.hoy.map((x) => mete(crea("div", "o-idea"), crea("b", "", x.que), crea("small", "", `${x.minutos} min`), crea("p", "tenue", x.por_que))) : [crea("p", "", "Hoy no toca nada. Descansa.")])), p("te toca decidir", d.decidir), p("cuidado con", d.cuidado), p("borrador, para que lo escribas a tu manera", d.borrador));
+    mete(dentro, caja, dos(boton("visto", () => resuelve(true), "lleno")));
   },
   miniaturas: async ({ t, dentro, resuelve, dos }) => {
     const { fotos } = await pide("tarea", { id: t.id });
@@ -228,6 +236,15 @@ const MESAS = {
   canales: () => llenar(async (f) => { const r = await pide("radar"), can = r.canales.filter((c) => c.origen === "referente"); return [seccion("tus canales de referencia", canalLinea(f), can.length && boton("mirarlos ahora", () => pedir("canales"), "lleno")), can.length && canales(can, f), seccion("lo que ha encontrado", videos(orden(r.lista.filter((v) => v.origen === "referente")).slice(0, 40), "Todavía nada."))]; }),
   analitica: () => mete(crea("div"), boton("estudiar cuatro ahora", () => pedir("analitica"), "lleno"), llenar(async () => { const r = await pide("radar"); return [seccion("estudiados", videos(r.lista.filter((v) => v.analisis), "Todavía ninguno."))]; })),
   revision: () => llenar(async (f) => { const r = await pide("radar"); return [seccion("tu canal", r.mio ? crea("p", "", r.mio.nombre) : crea("p", "tenue", "Dile cuál es y mirará cada vídeo una semana después de publicarlo."), linea("@tucanal o su enlace", "guardar", async (t) => { await pide("radar", { mio: t }); await refrescar(); f(); }))]; }),
+  lanzamientos: () => llenar(async (f) => {
+    const x = await pide("lanzamiento"), hay = Boolean(x.que), campo = (e, nombre, valor, tipo) => { const c = crea(e, "o-campo"); if (tipo) c.type = tipo; c.value = valor || ""; c.placeholder = nombre; c.setAttribute("aria-label", nombre); return c; };
+    const que = campo("input", "qué lanzas", x.que), dia = campo("input", "qué día", x.dia, "date"), hora = campo("input", "a qué hora", x.hora, "time"), cuenta = campo("textarea", "lo que deba saber (si quieres)", x.notas), b = crea("button", hay ? "suave" : "lleno", "guardar"), forma = crea("form", "o-forma");
+    que.maxLength = 120; cuenta.maxLength = 1500; que.required = dia.required = true; forma.append(que, mete(crea("div", "o-par"), dia, hora), cuenta, b);
+    forma.onsubmit = async (e) => { e.preventDefault(); b.disabled = true; try { await pide("lanzamiento", { que: que.value, dia: dia.value, hora: hora.value, notas: cuenta.value }); document.activeElement?.blur(); await refrescar(); f(); } catch (z) { avisa(z.message); } b.disabled = false; };
+    if (!hay) return [seccion("¿qué vas a lanzar?", crea("p", "tenue", "Un vídeo, una web, una canción, un producto. Con el día puesto, cada mañana te dice qué toca."), forma)];
+    const cambia = crea("details", "o-antes"); cambia.append(crea("summary", "", "cambiar"), forma, boton("ya no hay lanzamiento", async () => { await pide("lanzamiento", { quitar: true }); await refrescar(); f(); }, "o-quita"));
+    return [seccion(x.que, crea("p", "tenue", `${new Date(`${x.dia}T12:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}${x.hora ? `, ${x.hora}` : ""} · ${foto1.listo.lanzamiento?.split(": ").at(-1) || ""}`), boton("qué toca hoy", () => pedir("lanzamientos"), "lleno")), seccion("pregúntale", linea("¿enseño la web antes del día?", "↑", async (t, i) => { i.value = ""; await pedir("lanzamientos", t); })), cambia];
+  }),
   copias: () => crea("p", "tenue", "Enchufa la cámara o la tarjeta. Se da cuenta solo, te pregunta de qué vídeo son los clips y los copia. De la tarjeta no borra nada."),
   taller: () => llenar(async (f) => { const l = await pide("taller"), d = l.find((x) => x.linea); return [seccion("piezas", ...l.map((x) => mete(crea("div", "o-pieza"), crea("i", x.bien ? (x.apagado ? "apagado" : "bien") : "mal"), crea("b", "", x.nombre), crea("span", "", x.dato), !x.bien && crea("p", "tenue", x.arreglo)))), boton("comprobar otra vez", f), d && conectarDavinci(d.linea)]; }),
   limpieza: () => crea("p", "tenue", "Solo toca archivos que ha creado Jarvis. Tus vídeos, nunca."),

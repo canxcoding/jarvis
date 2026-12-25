@@ -2,7 +2,7 @@
 // Cada persona hace sus tareas de una en una. Lo que acaba espera en la bandeja a que tú digas sí o no.
 import { config, leer, guardar } from "./claude.mjs";
 
-export const SALAS = { direccion: "dirección", contenido: "creación de contenido", radares: "radares", analisis: "análisis", software: "software y sistemas", recepcion: "recepción" };
+export const SALAS = { direccion: "dirección", contenido: "creación de contenido", radares: "radares", analisis: "análisis y marketing", software: "software y sistemas", recepcion: "recepción" };
 export const AGENTES = {
   jarvis: { nombre: "Jarvis", sala: "direccion", oficio: "Habla contigo, lleva tu día y reparte el trabajo." },
   contenido: { nombre: "Responsable de contenido", sala: "direccion", oficio: "Cada mañana te propone tres ideas con lo que han visto los demás." },
@@ -13,6 +13,7 @@ export const AGENTES = {
   canales: { nombre: "Radar canales", sala: "radares", oficio: "Vigila los canales que tienes de referencia." },
   analitica: { nombre: "Analítica", sala: "analisis", oficio: "Estudia cada mañana cuatro de esos vídeos para aprender de ellos." },
   revision: { nombre: "Revisión 7 días", sala: "analisis", oficio: "Una semana después de publicar, mira cómo ha ido tu vídeo." },
+  lanzamientos: { nombre: "Lanzamientos", sala: "analisis", oficio: "Sabe qué vas a sacar y qué día, y te dice qué toca hoy." },
   copias: { nombre: "Copias", sala: "software", oficio: "Enchufas la cámara y guarda los clips nuevos, comprobados." },
   taller: { nombre: "Taller", sala: "software", oficio: "Comprueba que todas las piezas funcionan." },
   limpieza: { nombre: "Limpieza", sala: "software", oficio: "Quita los archivos de trabajo que ya no hacen falta." },

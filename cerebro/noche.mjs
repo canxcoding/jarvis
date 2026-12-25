@@ -6,6 +6,7 @@ import * as radar from "./radar.mjs";
 import { apuntar } from "./referencias.mjs";
 import { ideas, revisarMio } from "./contenido.mjs";
 import { limpiar } from "./taller.mjs";
+import { queToca, enMarcha as hayLanzamiento } from "./lanzamientos.mjs";
 
 const CADA_NOCHE = 4;
 let n = { hora: "07:30", activo: false, ultimo: "", parte: null, ...leer("noche.json", {}) };
@@ -16,7 +17,7 @@ export function poner(cambios) {
   guardar("noche.json", n);
 }
 const DUERMEN = ["temas", "canales", "analitica", "contenido", "revision", "limpieza"], hoy = () => new Date().toLocaleDateString("sv"), ahora = () => new Date().toTimeString().slice(0, 5);
-export const duerme = (agente) => (n.activo && DUERMEN.includes(agente) ? `durmiendo hasta ${n.ultimo !== hoy() && ahora() < n.hora ? "hoy" : "mañana"} a las ${n.hora.replace(/^0/, "")}` : null);
+export const duerme = (agente) => (n.activo && (DUERMEN.includes(agente) || (agente === "lanzamientos" && hayLanzamiento())) ? `durmiendo hasta ${n.ultimo !== hoy() && ahora() < n.hora ? "hoy" : "mañana"} a las ${n.hora.replace(/^0/, "")}` : null);
 
 const buscaPara = (origen) => async (h) => {
   const r = await radar.buscar(origen, h);
@@ -58,8 +59,10 @@ export async function vuelta({ equipo, anotar, agenda, taller }) {
       await anotar().catch((e) => falta.push({ quien: "temas", que: `La lista de Notion no se ha actualizado: ${e.message}` }));
     }
     for (const v of (await radar.misVideos().catch(() => [])).slice(0, 2)) await espera("revision", "No he podido revisar tu vídeo", equipo.nueva("revision", `mirando «${v.titulo.slice(0, 50)}»`, (h) => revisarMio(v, h), { clase: "revision" }));
+    await dia; // lo que toca hoy depende de lo que ya tengas en el calendario
+    if (hayLanzamiento()) await espera("lanzamientos", "No sé qué toca hoy del lanzamiento", queToca(equipo, true));
     await equipo.nueva("limpieza", "recogiendo", async () => { const l = limpiar(); return { titulo: l.n ? `${l.n} archivos de trabajo fuera` : "todo estaba recogido", nota: l.n ? `${l.peso} MB libres.` : "" }; }, { callada: true }).fin;
-    await dia; await taller();
+    await taller();
   } finally {
     n.parte = { cuando: empezo, tardo: Date.now() - empezo, falta };
     guardar("noche.json", n);

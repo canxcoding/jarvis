@@ -54,12 +54,12 @@ export const COLOR = { direccion: "#7b98ff", software: "#58b8f5", contenido: "#4
 export const ZONAS = {
   direccion: { x: 3, y: 3, w: 47, d: 43, c: "#1d2f66", tag: [29, 41] }, software: { x: 56, y: 3, w: 73, d: 43, c: "#17365a", tag: [96, 41] },
   radares: { x: 3, y: 50, w: 47, d: 38, c: "#143a2e", tag: [40, 84] }, contenido: { x: 56, y: 50, w: 73, d: 38, c: "#12444a", tag: [118, 84] },
-  analisis: { x: 3, y: 92, w: 47, d: 37, c: "#3a2c22", tag: [42, 125] }, recepcion: { x: 56, y: 92, w: 73, d: 37, c: "#43251f", tag: [72, 124] },
+  analisis: { x: 3, y: 92, w: 47, d: 37, c: "#3a2c22", tag: [49, 131] }, recepcion: { x: 56, y: 92, w: 73, d: 37, c: "#43251f", tag: [72, 124] },
 };
 // Dónde está cada puesto. "x": mesa pegada a la pared derecha; "y": a la izquierda.
 export const PUESTOS = {
   jarvis: [8, 9, "x"], contenido: [29, 9, "x"], copias: [60, 9, "x"], taller: [84, 9, "x"], limpieza: [108, 9, "x"],
-  editor: [60, 55, "x"], referencias: [84, 55, "x"], miniaturas: [108, 55, "x"], temas: [7, 52, "y"], canales: [7, 71, "y"], analitica: [7, 94, "y"], revision: [7, 112, "y"], alex: [82, 102, "m"],
+  editor: [60, 55, "x"], referencias: [84, 55, "x"], miniaturas: [108, 55, "x"], temas: [7, 52, "y"], canales: [7, 71, "y"], analitica: [7, 94, "y"], revision: [7, 112, "y"], lanzamientos: [33, 110, "y"], alex: [82, 102, "m"],
 };
 export const pies = (id) => { const [x, y, m] = PUESTOS[id]; return m === "x" ? [x + 8, y + 14] : m === "y" ? [x + 14, y + 8] : [x + 13, y - 3]; };
 
@@ -72,6 +72,7 @@ const GENTE = {
   editor: { h: "#16171d", s: "#e2ab84", c: "#2e5cff", p: "#1d2233", pelo: "cascos" }, referencias: { h: "#8d5a2b", s: "#f0c39d", c: "#e9b64c", p: "#33425f" }, miniaturas: { h: "#d9a441", s: "#f3cba9", c: "#8a5bd6", p: "#262d42", pelo: "mono" },
   temas: { h: "#101116", s: "#8c5a3c", c: "#3fae74", p: "#2a3147" }, canales: { h: "#5a2f1c", s: "#efbd97", c: "#cfd8e8", p: "#2c4a3b", pelo: "gorra", g: "#2f8f63" },
   analitica: { h: "#23160f", s: "#b97c56", c: "#e08a3c", p: "#2a3147", pelo: "rizos" }, revision: { h: "#a9adb8", s: "#edbf9d", c: "#6f7d9c", p: "#1f2536" },
+  lanzamientos: { h: "#3b1f16", s: "#e6b08c", c: "#ff8f73", p: "#232b42", pelo: "largo" },
   copias: { h: "#1b1411", s: "#d99f78", c: "#4a90c9", p: "#232b42", pelo: "gorra", g: "#e8ecf5" }, taller: { h: "#6e3a1d", s: "#f0c4a1", c: "#d9653b", p: "#34507a" }, limpieza: { h: "#14151a", s: "#a86c49", c: "#59c2c9", p: "#25304a", pelo: "mono" },
   alex: { h: "#4a2a18", s: "#f1c6a4", c: "#f4f6fb", p: "#1f2a48", pelo: "cascos", corbata: "#2e5cff" },
 };

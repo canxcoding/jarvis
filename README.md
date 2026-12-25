@@ -20,6 +20,7 @@ Un asistente de voz propio con una oficina dentro: un equipo de agentes que ayud
 | **Radar temas** y **Radar canales** | Buscan en YouTube los vídeos que se salen de lo normal en tus temas y en los canales que sigues |
 | **Analítica** | Estudia cuatro de esos vídeos y apunta por qué funcionan |
 | **Revisión 7 días** | Una semana después de publicar, mira cómo ha ido tu vídeo comparado con los tuyos |
+| **Lanzamientos** | Le dices qué vas a sacar y qué día, y te dice qué toca hoy. También le puedes preguntar dudas |
 | **Copias** | Enchufas la cámara, copia los clips nuevos y comprueba que están enteros. De la tarjeta no borra nada |
 | **Taller** y **Limpieza** | Comprueban que todo funciona y quitan los archivos de trabajo |
 | **Alex** | En recepción, te enseña lo que hay que revisar y lo que no ha salido |
@@ -37,6 +38,7 @@ La primera vez sale un tutorial de doce pasos que enseña la oficina y deja pues
 | Permisos | `cerebro/permisos.mjs` | Leer es libre; enviar, crear o borrar se pregunta siempre en la pantalla |
 | Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper, sin salir del PC |
 | Oficina | `cerebro/oficina.mjs`, `equipo.mjs` | Quién trabaja en qué, y lo que espera tu visto bueno |
+| Método | `cerebro/metodo.mjs` | Da a cada puesto tus propias notas, si las tienes |
 | Radar | `cerebro/radar.mjs`, `noche.mjs` | Lee los canales públicos de YouTube, sin claves, y hace la vuelta de cada mañana |
 | Vídeo | `cerebro/montaje.mjs`, `ver.mjs`, `camaras.mjs` | Cortes, transcripción, miniaturas y copias, con ffmpeg |
 | DaVinci | `cerebro/davinci/` | Un puente en Lua que se enciende desde la consola de DaVinci. Vale con la versión gratis |
@@ -58,6 +60,25 @@ Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda so
 - `look`: un archivo `.cube` con tu color, para que DaVinci lo ponga solo.
 - `respaldo`: otro disco donde dejar una segunda copia de los clips.
 - `chats`: el nombre de tus chats de Claude Code. Cuando uno está trabajando, su puesto se mueve en la oficina: `{ "editor": "mi chat de edición" }`.
+- `metodo`: tus notas, para que cada puesto trabaje a tu manera. Lo explica el apartado siguiente.
+
+### Que trabajen a tu manera
+
+De fábrica, el equipo tiene un criterio general. Si tienes apuntes, tu estilo escrito o una lista de cosas que ya sabes que no te gustan, puedes dárselos. Son archivos de texto normales (`.md` o `.txt`):
+
+```json
+"metodo": {
+  "carpeta": "C:\\Users\\tu-usuario\\Documents\\mis-notas",
+  "contenido": ["quien-soy.md", "ideas.md#Cómo elijo una idea"],
+  "editor": ["edicion.md"],
+  "lanzamientos": ["quien-soy.md", "plan.md#Vigente"]
+}
+```
+
+- Los puestos que leen notas son `contenido`, `analitica`, `editor`, `referencias`, `miniaturas`, `revision` y `lanzamientos`.
+- Con `#` se coge solo ese apartado. Cuanto menos lee cada uno, menos gasta de tu plan.
+- Se leen en el momento: si cambias una nota, el siguiente trabajo ya la usa. Si la mueves de sitio, Taller te avisa.
+- Las notas no se copian a esta carpeta ni se suben a GitHub, pero sí le llegan a Claude, que es quien trabaja con ellas. Si son de un curso que has pagado, no las publiques: lo que se comparte aquí es el hueco, no lo que hay dentro.
 
 ## Lo que no se ha probado de verdad
 
