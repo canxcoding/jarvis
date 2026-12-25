@@ -7,7 +7,7 @@ import path from "node:path";
 import fs from "node:fs";
 
 export const AQUI = path.dirname(fileURLToPath(import.meta.url));
-export const DATOS = path.join(AQUI, "..", "datos");
+export const DATOS = process.env.JARVIS_DATOS || path.join(AQUI, "..", "datos"); // JARVIS_DATOS: para probar sin tocar lo tuyo
 fs.mkdirSync(DATOS, { recursive: true });
 // config.json es igual para todo el mundo; datos/config.json es lo tuyo, manda sobre el otro y nunca se sube.
 export const config = { ...JSON.parse(fs.readFileSync(path.join(AQUI, "config.json"), "utf8")), ...leer("config.json", {}) };
@@ -51,9 +51,34 @@ export function encender(opciones, alEvento, alCerrar, extra = {}) {
   hijo.on("error", (e) => alCerrar(-1, String(e)));
   hijo.on("close", (codigo) => alCerrar(codigo, quejas.trim()));
   return {
-    decir: (texto) => hijo.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: texto }] } }) + "\n"),
+    decir: (texto, imagenes = []) => hijo.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: [
+      ...imagenes.map((f) => ({ type: "image", source: { type: "base64", media_type: /\.png$/i.test(f) ? "image/png" : "image/jpeg", data: fs.readFileSync(f).toString("base64") } })),
+      { type: "text", text: texto },
+    ] } }) + "\n"),
     apagar: () => hijo.kill(),
   };
+}
+
+// Un Claude para una sola pregunta. No tiene herramientas (como mucho, buscar en internet): solo puede contestar,
+// y siempre con la forma que se le pide (`esquema`). Así, aunque el título de un vídeo traiga una orden escondida, no puede hacer nada con ella.
+let pensando = 0; const cola = [];
+export async function pensar({ sistema, texto, imagenes = [], esquema, busca = false, esfuerzo = "medium", modelo = config.modeloEquipo, espera = 300000, corta }) {
+  if (corta?.aborted) throw new Error("Cancelado");
+  if (pensando >= 2) await new Promise((r) => cola.push(r));
+  pensando++;
+  try {
+    return await new Promise((bien, mal) => {
+      let c, acabado = false;
+      const acaba = (como, que) => { if (acabado) return; acabado = true; clearTimeout(reloj); como(que); c?.apagar(); };
+      const reloj = setTimeout(() => acaba(mal, new Error("Claude ha tardado demasiado")), espera);
+      corta?.addEventListener("abort", () => acaba(mal, new Error("Cancelado")), { once: true });
+      c = encender(["--model", modelo, "--effort", esfuerzo, "--strict-mcp-config", "--tools", busca ? "WebSearch" : "", ...(busca ? ["--allowedTools", "WebSearch"] : []), "--json-schema", JSON.stringify(esquema), "--system-prompt", sistema], (e) => {
+        if (e.type !== "result") return;
+        e.structured_output ? acaba(bien, e.structured_output) : acaba(mal, new Error(String(e.result || "Claude no ha contestado con la ficha").slice(0, 200)));
+      }, (codigo, quejas) => acaba(mal, new Error(quejas || `Claude se ha cerrado (${codigo})`)));
+      c.decir(texto, imagenes);
+    });
+  } finally { pensando--; cola.shift()?.(); }
 }
 
 // Leer y guardar los archivos de datos/ sin dejarlos nunca a medias.

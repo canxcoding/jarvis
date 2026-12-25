@@ -22,7 +22,9 @@ export function nodoDe(herramienta) {
 }
 
 // Devuelve "si", "preguntar" o "no".
-export function decidir(herramienta, haVistoPrivado, conexiones) {
+export function decidir(herramienta, haVistoPrivado, conexiones, fijo, datos) {
+  // La única excepción a "crear siempre pregunta": añadir filas a TU lista del radar en Notion, y a ninguna otra parte.
+  if (fijo?.notion && herramienta === "mcp__claude_ai_Notion__notion-create-pages" && conexiones.includes("Notion")) return enSuLista(fijo.notion, datos) ? "si" : "preguntar";
   if (herramienta === "WebSearch" || herramienta === "ToolSearch") return "si";
   // Abrir una página después de leer tu correo podría servir para sacar datos: ahí se pregunta.
   if (herramienta === "WebFetch") return haVistoPrivado ? "preguntar" : "si";
@@ -30,6 +32,9 @@ export function decidir(herramienta, haVistoPrivado, conexiones) {
   if (!servicio || !conexiones.includes(servicio)) return "no";
   return LIBRES[servicio]?.includes(accion) ? "si" : "preguntar";
 }
+
+const sinRayas = (t) => String(t || "").replace(/^collection:\/\//, "").replaceAll("-", "").toLowerCase();
+const enSuLista = (lista, datos) => { const p = datos?.parent; return Boolean(p) && typeof p === "object" && Object.keys(p).every((k) => ["type", "data_source_id"].includes(k)) && sinRayas(p.data_source_id) === sinRayas(lista) && Array.isArray(datos.pages) && datos.pages.length <= 25; };
 
 // La pregunta que sale en la pantalla.
 export function pregunta(herramienta) {

@@ -50,6 +50,13 @@ else {
   }
 }
 
+// Para la oficina: cortar tus vídeos y estudiar los de otros. Sin esto, hablar con Jarvis funciona igual.
+for (const [que, mira, id, para] of [["ffmpeg", "-version", "Gyan.FFmpeg", "cortar y montar tus vídeos"], ["yt-dlp", "--version", "yt-dlp.yt-dlp", "estudiar cómo están hechos los vídeos que te gustan"]]) {
+  if (sale(que, [mira])) { di(true, `${que}, para ${para}`); continue; }
+  const puesto = WIN && await si(`Falta ${que}, para ${para}. ¿Lo instalo con winget?`) && spawnSync("winget", ["install", "--id", id, "-e"], { stdio: "inherit" }).status === 0;
+  di(puesto, puesto ? `${que} instalado. Cierra esta ventana antes de encender Jarvis` : `Sin ${que} no puede ${para}. Lo demás funciona.`);
+}
+
 fs.mkdirSync(DATOS, { recursive: true });
 let mio = {};
 try { mio = JSON.parse(fs.readFileSync(MIO, "utf8")); } catch { /* la primera vez no hay */ }

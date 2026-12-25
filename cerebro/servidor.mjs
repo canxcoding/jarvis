@@ -11,6 +11,10 @@ import { Encargos } from "./encargos.mjs";
 import { Oido, llamada } from "./oido.mjs";
 import * as llaves from "./llaves.mjs";
 import { avisar as empujar, clavePublica, direccionBuena } from "./avisos.mjs";
+import { montarOficina, abrirPase } from "./oficina.mjs";
+import { TRABAJO } from "./referencias.mjs";
+import { despierto } from "./taller.mjs";
+import { carpeta, ES_VIDEO } from "./montaje.mjs";
 
 const APP = path.join(AQUI, "..", "docs");
 const SECRETO = randomBytes(24).toString("hex"); // entre este servidor y su puente de permisos
@@ -42,6 +46,19 @@ const encargos = new Encargos(SECRETO, (aviso) => {
   if (aviso.tipo === "permiso") llamar("permiso", "Necesito que me digas sí o no.", aviso.encargo);
 }, contarResultado);
 const oido = new Oido(config, (listo, sitio) => { console.log(listo ? `  oído · listo (${sitio === "cuda" ? "tarjeta gráfica" : "procesador"})` : "  oído · apagado"); contar({ tipo: "oido", listo }); });
+
+// La oficina: el equipo que trabaja en tu contenido. Cuando algo cambia, la pantalla vuelve a pedir la foto (como mucho, cuatro veces por segundo).
+let cambia = null;
+const oficina = montarOficina({
+  encargos, oido: () => oido.listo, movil: () => direccionMovil, citas: () => citas,
+  avisar: () => { cambia ||= setTimeout(() => { cambia = null; contar({ tipo: "equipo" }); }, 250); },
+  decir: (t, tarea) => { // frases cortas ya escritas: no gastan nada y salen al momento
+    const para = tarea?.para && oyentes.has(tarea.para) ? tarea.para : undefined, id = "e" + Date.now().toString(36);
+    rapido.haDicho(t); contar({ tipo: "dice", id, t }, para); contar({ tipo: "dice", id, fin: true }, para);
+    if (tarea?.para && ![...oyentes.keys()].some(mirando)) llamar("resultado", t);
+  },
+});
+rapido.pizarra = oficina.pizarra;
 
 // Un encargo ha acabado: la parte rápida te lo cuenta en una frase.
 async function contarResultado(e) {
@@ -143,6 +160,11 @@ const API = {
           else if (orden === "RECUERDA") { recordar(valor); manda({ recuerda: valor }); }
           else if (orden === "WHATSAPP") manda({ whatsapp: valor });
           else if (orden === "LLAMA") manda({ llama: apuntarLlamada(valor) });
+          else if (orden === "ABRE") manda({ abre: valor.toLowerCase().split(/\s/)[0] });
+          else if (orden === "EQUIPO") {
+            const [quien, ...que] = valor.split("|");
+            try { oficina.pedir(quien, que.join("|").trim(), yo.id); } catch (e) { const t = ` ${e.message}`; rapido.haDicho(t); manda({ t }); }
+          }
         },
       });
       manda({ fin: true, primera, total: Date.now() - t0 });
@@ -156,6 +178,26 @@ const API = {
     const t0 = Date.now();
     try { const texto = await oido.escuchar(pcm.subarray(0, pcm.length & ~1)); json(res, { texto, ...llamada(texto), ms: Date.now() - t0 }); }
     catch (error) { json(res, { error: error.message }, 503); }
+  },
+
+  // Un vídeo que subes desde el móvil o el PC: para estudiarlo como referencia, o para meterlo en un montaje.
+  "POST /api/subir": async (req, res, yo) => {
+    const q = new URL(req.url, "http://jarvis").searchParams, nombre = path.basename(q.get("nombre") || "").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(-80), a = q.get("a");
+    if (!ES_VIDEO.test(nombre)) return json(res, { error: "Eso no es un vídeo que sepa abrir." }, 400);
+    if (a !== "referencia" && !/^\d{2,3}-[\w-]+$/.test(q.get("id") || "")) return json(res, { error: "Ese vídeo no existe." }, 400);
+    const dir = a === "referencia" ? TRABAJO : path.join(carpeta(q.get("id")), a === "broll" ? "broll" : "brutos/subidos");
+    if (a !== "referencia" && !fs.existsSync(carpeta(q.get("id")))) return json(res, { error: "Ese vídeo no existe." }, 400);
+    fs.mkdirSync(dir, { recursive: true });
+    const { name, ext } = path.parse(nombre); let f = path.join(dir, nombre);
+    for (let n = 2; fs.existsSync(f); n++) f = path.join(dir, `${name}-${n}${ext}`);
+    let peso = 0; const medio = f + ".subiendo";
+    await new Promise((bien, mal) => {
+      const o = fs.createWriteStream(medio);
+      req.on("data", (d) => { peso += d.length; if (peso > 12e9) req.destroy(new Error("Pesa demasiado")); }).on("error", mal).on("aborted", () => mal(new Error("Se ha cortado")));
+      o.on("finish", bien).on("error", mal); req.pipe(o);
+    }).catch((e) => { fs.rmSync(medio, { force: true }); throw e; });
+    fs.renameSync(medio, f);
+    json(res, a === "referencia" ? { id: oficina.pedir("referencias", q.get("nota") || "", yo.id, { archivo: f }).id } : { vale: true });
   },
 
   "POST /api/permiso": async (req, res) => { const { id, si } = await enJson(req); json(res, { vale: encargos.responder(id, si) }); },
@@ -172,6 +214,22 @@ const API = {
     json(res, { pc, codigo: WEB ? null : codigo, enlace: pc && (WEB ? `${WEB.href}#pc=${direccionMovil}&codigo=${codigo}` : `${pc}/#codigo=${codigo}`) });
   },
 };
+
+// Las preguntas de la oficina son todas iguales: entra un JSON, sale otro, y si algo no se puede, se dice por qué.
+for (const [ruta, hacer] of Object.entries(oficina.API)) API[ruta] = async (req, res, yo) => {
+  try { json(res, (await hacer(req.method === "POST" ? await enJson(req) : {}, yo)) ?? {}); } catch (e) { json(res, { error: e.message.slice(0, 300) }, 400); }
+};
+// Vídeos y fotos con pase. Se sirven a trozos: así puedes saltar a cualquier segundo sin bajarlo entero.
+function conPase(req, res, clave) {
+  const f = abrirPase(clave);
+  if (!f || !fs.existsSync(f)) return json(res, { error: "No existe" }, 404);
+  const total = fs.statSync(f).size, m = (req.headers.range || "").match(/^bytes=(\d*)-(\d*)$/), cabeza = { "content-type": TIPOS[path.extname(f).toLowerCase()] || "application/octet-stream", "accept-ranges": "bytes", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin" };
+  let a = 0, b = total - 1;
+  if (m && (m[1] || m[2])) { if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(+m[2], b); } else a = Math.max(0, total - +m[2]); if (a > b) { res.writeHead(416, { "content-range": `bytes */${total}` }); return res.end(); } }
+  res.writeHead(m ? 206 : 200, { ...cabeza, "content-length": b - a + 1, ...(m && { "content-range": `bytes ${a}-${b}/${total}` }) });
+  if (req.method === "HEAD" || !total) return res.end();
+  fs.createReadStream(f, { start: a, end: b }).on("error", () => res.destroy()).pipe(res);
+}
 
 const servidor = http.createServer(async (req, res) => {
   try {
@@ -194,6 +252,7 @@ const servidor = http.createServer(async (req, res) => {
       res.setHeader("access-control-max-age", "600");
     }
     if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+    if (ruta.startsWith("/pase/")) return conPase(req, res, ruta.slice(6));
     if (!ruta.startsWith("/api/")) return archivo(req, res, ruta);
     if (ruta === "/api/entrar" && req.method === "POST") {
       const { codigo, nombre } = await enJson(req);
@@ -220,9 +279,10 @@ servidor.listen(config.puerto, "127.0.0.1", async () => {
   }
   else console.log(`  abre  · ${casa}`);
   encargos.preparar();
+  setTimeout(() => oficina.taller().catch(() => {}), 45000); // cuando el oído ya ha tenido tiempo de arrancar
   const t = Date.now();
   rapido.calentar().then(() => console.log(`  voz   · lista (${((Date.now() - t) / 1000).toFixed(1)} s)`), (e) => console.log("  voz   ·", e.message));
 });
 
-function apagar() { rapido.apagar(); encargos.apagar(); oido.apagar(); process.exit(0); }
+function apagar() { despierto(false); rapido.apagar(); encargos.apagar(); oido.apagar(); process.exit(0); }
 process.on("SIGINT", apagar).on("SIGTERM", apagar).on("SIGHUP", apagar);

@@ -19,9 +19,9 @@ const MAX_A_LA_VEZ = 3, ESPERA_PERMISO = 25 * 60 * 1000;
 const limpiar = () => { for (const f of fs.readdirSync(DATOS)) if (f.startsWith("puente-")) fs.rmSync(path.join(DATOS, f), { force: true }); };
 
 export class Encargos {
-  #obreros = new Map(); #reserva = null; #n = 0; #permisos = new Map(); #espera = [];
+  #callados = new Map(); #obreros = new Map(); #reserva = null; #n = 0; #permisos = new Map(); #espera = [];
   lista = leer("encargos.json", []).map((e) => (["hecho", "error", "cancelado"].includes(e.estado) ? e : { ...e, estado: "cancelado", resultado: "Se apagó Jarvis antes de acabar." }));
-  conexiones = {};
+  conexiones = Object.fromEntries(Object.entries(leer("conexiones.json", {})).filter(([, si]) => si)); // las de la última vez, hasta que un encargo lo confirme
 
   constructor(secreto, avisar, alAcabar) { this.secreto = secreto; this.avisar = avisar; this.alAcabar = alAcabar; limpiar(); }
 
@@ -48,8 +48,11 @@ export class Encargos {
 
   preparar() { if (!this.#reserva) this.#reserva = this.#obrero(); }
 
-  nuevo(texto, para) {
-    const e = { id: Date.now().toString(36), texto, para, estado: "en cola", usando: null, pasos: [], resultado: "", creado: Date.now() };
+  // callado: un encargo del propio equipo. No sale en la pantalla (salvo que necesite tu permiso) y su resultado va a `callado`.
+  // fijo: el único permiso que das de antemano. Solo sirve para una herramienta y un sitio concretos (ver permisos.mjs).
+  nuevo(texto, para, { callado, fijo } = {}) {
+    const e = { id: Date.now().toString(36) + (callado ? "c" + Math.random().toString(36).slice(2, 5) : ""), texto, para, ...(callado && { callado: true }), ...(fijo && { fijo }), estado: "en cola", usando: null, pasos: [], resultado: "", creado: Date.now() };
+    if (callado) this.#callados.set(e.id, callado);
     this.lista.unshift(e);
     this.lista = this.lista.slice(0, 30);
     this.#espera.push(e);
@@ -69,7 +72,7 @@ export class Encargos {
     o.privado = this.lista.some((x) => x.privado && Date.now() - x.creado < 24 * 3600 * 1000);
     e.estado = "trabajando";
     const ahora = new Date().toLocaleString("es-ES", { dateStyle: "full", timeStyle: "short" });
-    o.claude.decir(`Ahora: ${ahora} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).\nLo que se sabe de ${NOMBRE}:\n${leerMemoria() || "(nada)"}\n\nENCARGO: ${e.texto}`);
+    o.claude.decir(`Ahora: ${ahora} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).\n${e.callado ? "" : `Lo que se sabe de ${NOMBRE}:\n${leerMemoria() || "(nada)"}\n`}\nENCARGO: ${e.texto}`);
     this.#cambio(e);
     this.#siguiente();
   }
@@ -98,7 +101,7 @@ export class Encargos {
     Object.assign(e, { usando: null, permiso: null, acabado: Date.now() });
     this.#cambio(e);
     o.claude.apagar();
-    if (e.estado !== "cancelado") this.alAcabar(e);
+    if (e.callado) { this.#callados.get(e.id)?.(e); this.#callados.delete(e.id); } else if (e.estado !== "cancelado") this.alAcabar(e);
     this.preparar();
     this.#siguiente();
   }
@@ -109,7 +112,7 @@ export class Encargos {
     e.estado = "cancelado"; e.resultado = "Cancelado.";
     this.#espera = this.#espera.filter((x) => x !== e);
     const o = [...this.#obreros.values()].find((x) => x.encargo === e);
-    if (o) this.#cerrar(o); else this.#cambio(e);
+    if (o) this.#cerrar(o); else { this.#cambio(e); this.#callados.get(id)?.(e); this.#callados.delete(id); }
     return true;
   }
 
@@ -118,7 +121,8 @@ export class Encargos {
     const o = this.#obreros.get(obrero), e = o?.encargo;
     const no = (message) => ({ behavior: "deny", message });
     if (!e) return no("Este encargo ya no está en marcha.");
-    const que = decidir(herramienta, o.privado, config.conexiones);
+    const que = decidir(herramienta, o.privado, config.conexiones, e.fijo, datos);
+    if (que === "si" && e.fijo && Array.isArray(datos?.pages)) e.fijo.hechas = (e.fijo.hechas || 0) + datos.pages.length;
     if (que === "si") return { behavior: "allow", updatedInput: datos };
     if (que === "no") return no("Jarvis no tiene permitida esta herramienta.");
     const id = Math.random().toString(36).slice(2, 10);
@@ -151,6 +155,7 @@ export class Encargos {
     this.conexiones = { correo: estado.Gmail === "connected", calendario: estado.Google_Calendar === "connected", notion: estado.Notion === "connected", web: true };
     const otras = Object.keys(estado).filter((s) => !config.conexiones.includes(s));
     if (otras.length) guardar("otras-conexiones.json", [...new Set([...leer("otras-conexiones.json", []), ...otras])]);
+    guardar("conexiones.json", this.conexiones);
     this.avisar({ tipo: "conexiones", conexiones: this.conexiones });
   }
 

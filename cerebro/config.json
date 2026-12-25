@@ -3,8 +3,15 @@
   "puerto": 5190,
   "modeloRapido": "haiku",
   "modeloEncargos": "sonnet",
+  "modeloEquipo": "sonnet",
   "oido": "auto",
   "palabras": "API, GitHub, Notion, Gmail, WhatsApp, Claude, Python, JavaScript",
   "conexiones": ["Gmail", "Google_Calendar", "Notion", "Google_Drive"],
-  "web": ""
+  "web": "",
+  "videos": "",
+  "look": "",
+  "respaldo": "",
+  "tarjetas": [],
+  "despierto": false,
+  "chats": {}
 }

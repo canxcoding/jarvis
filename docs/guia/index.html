@@ -78,6 +78,21 @@ footer { margin-top: clamp(84px, 11vw, 136px); color: var(--medio); }
   </section>
 
   <section>
+    <h2>la oficina</h2>
+    <p>Dentro de Jarvis trabaja un equipo que te ayuda a crear contenido. Cada persona sabe hacer una cosa y tú decides con qué te quedas.</p>
+    <div class="marco"><img src="oficina.jpg" width="1280" height="800" loading="lazy" alt="La oficina de Jarvis: una sala en píxeles con el equipo y, a la derecha, la lista de departamentos"></div>
+    <ul class="lista" style="margin-top:44px">
+      <li><b>los radares</b><span>Buscan en YouTube los vídeos que se salen de lo normal, en tus temas y en los canales que sigues. Analítica estudia cuatro y el responsable de contenido te propone tres ideas para grabar.</span></li>
+      <li><b>Claudio referencias</b><span>Le pasas un vídeo que te gusta, lo mira fotograma a fotograma y te explica cómo se hace cada efecto.</span></li>
+      <li><b>Claudio editor</b><span>Quita errores, silencios y tomas repetidas. Le dices los cambios con tus palabras y luego lo lleva a DaVinci Resolve, también a la versión gratis.</span></li>
+      <li><b>Claudio miniaturas</b><span>Saca los mejores fotogramas y propone la miniatura.</span></li>
+      <li><b>copias</b><span>Enchufas la cámara y guarda los clips nuevos, comprobados. De la tarjeta no borra nada.</span></li>
+      <li><b>Alex</b><span>Está en recepción. Te enseña lo que hay que revisar y te dice si algo no ha salido.</span></li>
+    </ul>
+    <p style="margin-top:28px">La primera vez sale un tutorial de doce pasos. El trabajo de cada mañana viene apagado: enciéndelo cuando quieras, porque gasta de tu plan de Claude y el PC tiene que estar encendido.</p>
+  </section>
+
+  <section>
     <h2>qué necesitas</h2>
     <ul class="lista">
       <li><b>un PC con Windows</b><span>Windows 10 u 11. En Mac o Linux no está probado.</span></li>
@@ -85,6 +100,7 @@ footer { margin-top: clamp(84px, 11vw, 136px); color: var(--medio); }
       <li><b>sitio en el disco</b><span>Alrededor de 1 GB. Con gráfica NVIDIA, unos 3 GB.</span></li>
       <li><b>gráfica NVIDIA</b><span>Opcional. Con ella entiende la voz al momento; sin ella tarda unos dos segundos más.</span></li>
       <li><b>un micrófono</b><span>El del portátil o el de unos auriculares.</span></li>
+      <li><b>para los vídeos</b><span>Dos programas gratis, ffmpeg y yt-dlp. «Preparar Jarvis» te ofrece instalarlos. Si solo quieres hablar con él, no hacen falta.</span></li>
     </ul>
   </section>
 
@@ -120,6 +136,8 @@ footer { margin-top: clamp(84px, 11vw, 136px); color: var(--medio); }
 ok  Claude Code 2.1.353, con la sesión iniciada
 ok  Python 3.12.10
 ok  Oído en la tarjeta gráfica
+ok  ffmpeg, para cortar y montar tus vídeos
+ok  yt-dlp, para estudiar cómo están hechos los vídeos que te gustan
 ok  Te llama Alex (se cambia en datos/config.json)
 
 Todo listo. Doble clic en «Encender Jarvis.cmd».</div>
@@ -146,6 +164,7 @@ Todo listo. Doble clic en «Encender Jarvis.cmd».</div>
     <ul class="lista">
       <li><b>tu nombre</b><span>En <code>datos/config.json</code>. Ábrelo con el Bloc de notas.</span></li>
       <li><b>tus palabras</b><span>Si no entiende un nombre o una marca, añádelo ahí como <code>"palabras": "Notion, tu marca, tu perro"</code>.</span></li>
+      <li><b>tus vídeos</b><span>Pon ahí la carpeta donde los guardas: <code>"videos": "D:\\mis vídeos"</code>. Cada vídeo va en la suya, con número y nombre, como <code>01-mi-video</code>.</span></li>
       <li><b>cómo habla</b><span>En <code>cerebro/rapido.mjs</code>, arriba del todo, está escrito en español cómo es y cómo contesta.</span></li>
       <li><b>cómo se ve</b><span>Los colores están al principio de <code>docs/css/app.css</code>.</span></li>
       <li><b>lo que se te ocurra</b><span>Abre una terminal en la carpeta, escribe <code>claude</code> y pídeselo con tus palabras.</span></li>
@@ -178,11 +197,13 @@ Todo listo. Doble clic en «Encender Jarvis.cmd».</div>
     <details><summary>no me oye</summary><p>Mira que el navegador tenga permiso para usar el micrófono y que en la ventana negra ponga «oído · listo». Mientras lo arreglas, puedes escribirle.</p></details>
     <details><summary>me oye, pero tarda</summary><p>Si en la ventana negra pone «procesador», no está usando la gráfica. Con una NVIDIA, abre otra vez «Preparar Jarvis» y acepta la pieza que te ofrece. Alguna vez tarda Claude unos cinco segundos; entonces dice «un segundo».</p></details>
     <details><summary>no ve mi correo o mi Notion</summary><p>Comprueba que está conectado en <a href="https://claude.ai/customize/connectors">claude.ai</a> con la misma cuenta que usaste en el paso 1, y vuelve a encender Jarvis.</p></details>
+    <details><summary>no puede abrir un vídeo de YouTube</summary><p>A veces YouTube pide iniciar sesión para bajarlo, y Jarvis no se lo salta. Descárgalo tú o graba la pantalla, y súbelo en Claudio referencias.</p></details>
+    <details><summary>DaVinci sale «sin conectar»</summary><p>Hay que conectarlo cada vez que abres DaVinci: menú Workspace, Console, y pega la línea que te da el Taller. Esta parte ha pasado las pruebas en un simulador, pero todavía no se ha usado con el programa de verdad.</p></details>
     <details><summary>dice que he llegado al límite</summary><p>Es el límite de tu plan de Claude, el mismo que usas en el chat. Se recupera solo: en unas horas o, si es el semanal, cuando empieza la semana siguiente.</p></details>
   </section>
 
   <footer>
-    <p>Ideas de <a href="https://github.com/adewaskar/jarvis">adewaskar/jarvis</a> y <a href="https://github.com/sosoj92/jarvis-assistant-vocal">sosoj92/jarvis-assistant-vocal</a>. El código está escrito desde cero, con Claude.</p>
+    <p>La oficina y su forma de trabajar son de <a href="https://youtu.be/wLnOCaGnqfI">«No Llegaba a Todo, Así que Monté un Jarvis»</a>, de manuangles, hechas otra vez desde cero. Ideas de <a href="https://github.com/adewaskar/jarvis">adewaskar/jarvis</a> y <a href="https://github.com/sosoj92/jarvis-assistant-vocal">sosoj92/jarvis-assistant-vocal</a>. El código está escrito desde cero, con Claude.</p>
     <div class="nota" data-mano="canx" data-alto="34" style="margin-top:36px"></div>
   </footer>
 </main>

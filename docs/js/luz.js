@@ -101,7 +101,7 @@ const ESTADOS = {
 };
 
 export class Luz {
-  estado = "apagado"; nivel = 0; #hilos = new Map();
+  estado = "apagado"; nivel = 0; parada = false; #hilos = new Map();
   constructor(lienzo) {
     this.lienzo = lienzo;
     const gl = this.gl = lienzo.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
@@ -117,7 +117,7 @@ export class Luz {
     this.quieta = matchMedia("(prefers-reduced-motion: reduce)");
     new ResizeObserver(() => this.#medir()).observe(lienzo);
     this.#medir();
-    const vuelta = (ahora) => { if (!document.hidden) this.#pintar(ahora); requestAnimationFrame(vuelta); };
+    const vuelta = (ahora) => { if (!document.hidden && !this.parada) this.#pintar(ahora); requestAnimationFrame(vuelta); };
     requestAnimationFrame(vuelta);
   }
   #malla(p, nombre, datos) {

@@ -30,7 +30,7 @@ export class Oido {
 }
 
 // ¿La frase empieza llamando a Jarvis? Whisper lo escribe de varias maneras.
-const LLAMADA = /^[\s¡¿"]*(?:(?:hey|ey|eh|ei|oye|hola|ok|okay|vale)[\s,.!¡]*)?(?:jarvis|yarvis|jarbis|yarbis|járvis|charvis|harvis|jarviz|jervis)\b[\s,.!?¡¿:]*/i;
+const LLAMADA = /^[\s¡¿"]*(?:(?:hey|ey|eh|ei|oye|hola|ok|okay|vale|buenas|bueno|buenos d[ií]as|buenas tardes|buenas noches)[\s,.!¡]*)?(?:jarvis|yarvis|jarbis|yarbis|járvis|charvis|harvis|jarviz|jervis)\b[\s,.!?¡¿:]*/i;
 export function llamada(texto) {
   const m = texto.match(LLAMADA);
   return m ? { si: true, resto: texto.slice(m[0].length).trim() } : { si: false, resto: "" };

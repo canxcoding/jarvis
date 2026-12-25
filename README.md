@@ -1,10 +1,30 @@
 # canx.jarvis
 
-Un asistente de voz propio. El cerebro vive en el PC y la app se usa desde el PC y desde el móvil.
+Un asistente de voz propio con una oficina dentro: un equipo de agentes que ayuda a crear contenido. El cerebro vive en el PC y la app se usa desde el PC y desde el móvil.
+
+![La oficina de Jarvis: una sala en píxeles con el equipo y la lista de departamentos](docs/guia/oficina.jpg)
 
 **App:** https://canxcoding.github.io/jarvis/ (sola no hace nada: necesita el cerebro encendido en un PC).
 
 **Guía para montar el tuyo, paso a paso:** https://canxcoding.github.io/jarvis/guia/
+
+## Quién trabaja en la oficina
+
+| Puesto | Qué hace |
+|---|---|
+| **Jarvis** | Habla contigo, sabe tu día y el tiempo, te recuerda cosas y reparte el trabajo |
+| **Responsable de contenido** | Cada mañana propone tres ideas para grabar y dice de dónde salen |
+| **Claudio editor** | Hace el primer corte: quita errores, silencios y tomas repetidas. Le dices los cambios con tus palabras, coloca planos recurso, exporta y monta el proyecto en DaVinci Resolve |
+| **Claudio referencias** | Mira fotograma a fotograma un vídeo que te gusta y explica cómo se hace cada efecto |
+| **Claudio miniaturas** | Saca los mejores fotogramas de tu vídeo y propone la miniatura |
+| **Radar temas** y **Radar canales** | Buscan en YouTube los vídeos que se salen de lo normal en tus temas y en los canales que sigues |
+| **Analítica** | Estudia cuatro de esos vídeos y apunta por qué funcionan |
+| **Revisión 7 días** | Una semana después de publicar, mira cómo ha ido tu vídeo comparado con los tuyos |
+| **Copias** | Enchufas la cámara, copia los clips nuevos y comprueba que están enteros. De la tarjeta no borra nada |
+| **Taller** y **Limpieza** | Comprueban que todo funciona y quitan los archivos de trabajo |
+| **Alex** | En recepción, te enseña lo que hay que revisar y lo que no ha salido |
+
+La primera vez sale un tutorial de doce pasos que enseña la oficina y deja puestos tus temas, tus canales y tu ciudad. El trabajo de cada mañana viene apagado: lo enciendes tú, porque gasta de tu plan de Claude.
 
 ## Cómo está hecho
 
@@ -16,6 +36,11 @@ Un asistente de voz propio. El cerebro vive en el PC y la app se usa desde el PC
 | Encargos | `cerebro/encargos.mjs` | Otros Claude que trabajan por detrás con el correo, el calendario, Notion e internet |
 | Permisos | `cerebro/permisos.mjs` | Leer es libre; enviar, crear o borrar se pregunta siempre en la pantalla |
 | Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper, sin salir del PC |
+| Oficina | `cerebro/oficina.mjs`, `equipo.mjs` | Quién trabaja en qué, y lo que espera tu visto bueno |
+| Radar | `cerebro/radar.mjs`, `noche.mjs` | Lee los canales públicos de YouTube, sin claves, y hace la vuelta de cada mañana |
+| Vídeo | `cerebro/montaje.mjs`, `ver.mjs`, `camaras.mjs` | Cortes, transcripción, miniaturas y copias, con ffmpeg |
+| DaVinci | `cerebro/davinci/` | Un puente en Lua que se enciende desde la consola de DaVinci. Vale con la versión gratis |
+| La sala | `docs/js/pixel.js`, `oficina.js` | El dibujo en píxeles, hecho con código: no hay ninguna imagen |
 
 ## Encenderlo
 
@@ -27,12 +52,24 @@ Está hecho para Windows. Hace falta [Claude Code](https://code.claude.com/docs)
 
 Con una tarjeta gráfica NVIDIA entiende la voz al momento. Sin ella también funciona, pero tarda unos dos segundos más.
 
-Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda sobre `cerebro/config.json`.
+Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda sobre `cerebro/config.json`. Ahí también puedes poner:
+
+- `videos`: la carpeta de tus vídeos. Cada uno va en la suya, con número y nombre: `01-mi-video/brutos`.
+- `look`: un archivo `.cube` con tu color, para que DaVinci lo ponga solo.
+- `respaldo`: otro disco donde dejar una segunda copia de los clips.
+- `chats`: el nombre de tus chats de Claude Code. Cuando uno está trabajando, su puesto se mueve en la oficina: `{ "editor": "mi chat de edición" }`.
+
+## Lo que no se ha probado de verdad
+
+- El montaje en DaVinci pasa las pruebas en un simulador, pero aún no se ha usado con el programa abierto.
+- La copia de la cámara se ha probado con una carpeta que hace de tarjeta, no con una cámara.
+- El móvil, como se dice arriba.
+- YouTube a veces pide iniciar sesión para bajar un vídeo. Jarvis no se lo salta: trabaja con el título, la descripción y la miniatura, y lo dice. Para un estudio completo, pásale el archivo.
 
 ## Lo que conviene saber
 
 - Usa la suscripción de Claude de quien lo enciende y gasta de sus límites. Es para uso personal: no sirve para dar servicio a otras personas.
-- Lee el correo, el calendario y Notion con las conexiones que tengas puestas en claude.ai. Para enviar, crear o borrar siempre pregunta.
+- Lee el correo, el calendario y Notion con las conexiones que tengas puestas en claude.ai. Para enviar, crear o borrar siempre pregunta, con una excepción que activas tú: añadir filas a tu lista del radar en Notion, y a ninguna otra parte.
 - WhatsApp: escribe el mensaje, pero lo envías tú.
 - Las voces que en ajustes ponen «por internet» suenan mejor, pero mandan a Microsoft el texto que leen. Las demás no salen del PC.
 
@@ -42,7 +79,9 @@ La carpeta `datos/`: la memoria, las llaves de cada aparato y los encargos.
 
 ## Gracias a
 
-Las ideas de [adewaskar/jarvis](https://github.com/adewaskar/jarvis) y [sosoj92/jarvis-assistant-vocal](https://github.com/sosoj92/jarvis-assistant-vocal). El código está escrito desde cero. Letra Inter Tight, con licencia SIL Open Font.
+La oficina, sus puestos y la forma de trabajar son de [«No Llegaba a Todo, Así que Monté un Jarvis»](https://youtu.be/wLnOCaGnqfI), de manuangles. Aquí están hechos otra vez desde cero, con otro dibujo.
+
+Las ideas de [adewaskar/jarvis](https://github.com/adewaskar/jarvis) y [sosoj92/jarvis-assistant-vocal](https://github.com/sosoj92/jarvis-assistant-vocal) para la voz; de [pixel-agents](https://github.com/pablodelucca/pixel-agents) y [claude-office](https://github.com/paulrobello/claude-office) para enseñar agentes en una oficina; y de [auto-editor](https://github.com/WyattBlue/auto-editor) para cortar por silencios. No hay código copiado. Letra Inter Tight, con licencia SIL Open Font.
 
 ## Licencia
 

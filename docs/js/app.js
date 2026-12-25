@@ -3,21 +3,30 @@ import { Luz } from "./luz.js";
 import { mano } from "./mano.js";
 import { Micro, Boca, timbre } from "./voz.js";
 import { pc } from "./pc.js";
+import { Cara } from "./cara.js";
+import * as sala from "./oficina.js";
+import { tutorial, tutorialVisto } from "./tutorial.js";
 
 const $ = (id) => document.getElementById(id), G = localStorage, cuerpo = document.body;
 const crea = (que, clase, texto) => { const e = document.createElement(que); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; };
 const movil = matchMedia("(max-width: 899px)");
 
-// ── La luz y los sitios a los que llega ──
-const luz = new Luz($("luz"));
+// ── La cara (o el garabato de luz, si lo prefieres) y los sitios a los que llega ──
+const cara = new Cara($("cara")), garabato = new Luz($("luz")), oficina = sala.oficina;
+let luz = cara;
+function ponerAspecto() {
+  const g = G.getItem("jarvis.aspecto") === "garabato", ve = !oficina.abierta || llamadaDe;
+  luz = g ? garabato : cara; garabato.parada = !(ve && g); cara.parada = !(ve && !g); cuerpo.classList.toggle("garabato", g);
+}
 const NODOS = { correo: [-1.42, -.98], calendario: [1.30, -1.12], notion: [-1.44, .92], web: [1.50, .80] };
 const nodos = Object.fromEntries(Object.keys(NODOS).map((n, i) => { const s = mano(n, 15, i + 4); $("nodos").append(s); return [n, { svg: s }]; }));
 
 function colocar() {
-  const w = innerWidth, h = innerHeight, estrecho = movil.matches;
+  const w = innerWidth, h = innerHeight, estrecho = movil.matches, g = luz === garabato, solo = cuerpo.classList.contains("solo");
+  if (oficina.abierta && !llamadaDe) { $("tarjetas").style.maxHeight = "46vh"; $("charla").style.maxHeight = "30vh"; return; }
   const caja = $("tarjetas"), lado = w >= 1000 && caja.childElementCount ? 400 : 0; // en el PC, las tarjetas van a la derecha
   cuerpo.style.setProperty("--tarjetas", lado + "px");
-  const radio = estrecho ? Math.min(w * .275, h * .155) : Math.min(h * .19, 180), x = (w - lado) / 2, y = llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
+  const radio = solo ? Math.min(w * .3, h * .36) : estrecho ? Math.min(w * (g ? .275 : .34), h * (g ? .155 : .19)) : Math.min(h * (g ? .19 : .25), g ? 180 : 250), x = (w - lado) / 2, y = solo ? h * .46 : llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
   luz.colocar(x, y, radio);
   Object.assign($("tocar").style, { left: `${x - radio * 1.1}px`, top: `${y - radio * 1.1}px`, width: `${radio * 2.2}px`, height: `${radio * 2.2}px` });
   for (const [n, [a, b]] of Object.entries(NODOS)) {
@@ -33,7 +42,7 @@ function colocar() {
 }
 
 // ── Qué está pasando ──
-let callarTimbre = null, llamadaDe = null;
+let callado = 0, callarTimbre = null, llamadaDe = null;
 let dentro = false, encargos = [], conexiones = {}, oyendo = false, pensando = false, escribiendo = false, ventana = 0, sinHablar;
 const vistos = new Set(JSON.parse(G.getItem("jarvis.vistos") || "[]"));
 const siempre = () => G.getItem("jarvis.siempre") === "si";
@@ -47,7 +56,10 @@ function hilos() {
   luz.hilos(d);
 }
 function pintarLuz() {
+  const antes = luz.estado;
   luz.estado = !dentro ? "apagado" : boca.hablando || escribiendo ? "habla" : pensando ? "piensa" : oyendo ? "escucha" : "quieto";
+  // En la oficina, lo que se dice sale en un bocadillo que se va solo.
+  if (luz.estado !== "quieto") { clearTimeout(callado); cuerpo.classList.add("hablan"); } else if (antes !== "quieto") { clearTimeout(callado); callado = setTimeout(() => cuerpo.classList.remove("hablan"), 7000); }
   const b = $("b-voz"); b.classList.toggle("oye", oyendo || boca.hablando); b.classList.toggle("escribe", Boolean($("texto").value.trim()));
   b.setAttribute("aria-label", oyendo || boca.hablando ? "Parar" : $("texto").value.trim() ? "Enviar" : "Hablar");
 }
@@ -81,6 +93,7 @@ async function mandar(texto, t0 = performance.now(), oir = 0) {
     for await (const m of pc.lineas("hablar", { cuerpo: { texto } })) {
       if (m.t) { if (!primera) { primera = performance.now(); clearTimeout(tarda); pensando = false; escribiendo = true; pintarLuz(); } escribir(m.t); boca.decir(m.t); }
       if (m.whatsapp) tarjetaWhatsapp(m.whatsapp);
+      if (m.abre) irA(m.abre);
       if (m.error) throw new Error(m.error);
     }
     tiempos = { oir, pensar: Math.round(primera - t0 - oir), total: Math.round(primera - t0) };
@@ -168,10 +181,11 @@ function tarjeta(e, enLista) {
 }
 let firma = "";
 function pintarTarjetas() {
-  const hoy = encargos.filter((e) => !vistos.has(e.id) && (!e.acabado || Date.now() - e.acabado < 6 * 3600e3));
+  const suyos = encargos.filter((e) => !e.callado || e.permiso); // los del equipo no salen aquí, salvo que necesiten un permiso
+  const hoy = suyos.filter((e) => !vistos.has(e.id) && (!e.acabado || Date.now() - e.acabado < 6 * 3600e3));
   const orden = [...hoy.filter((e) => e.permiso), ...hoy.filter((e) => !e.acabado && !e.permiso), ...hoy.filter((e) => e.acabado).slice(0, 1)];
   const nueva = JSON.stringify(orden.map((e) => [e.id, e.estado, e.usando, e.permiso?.id]));
-  $("b-encargos").hidden = !encargos.length; $("cuantos").textContent = encargos.filter((e) => !e.acabado).length || "";
+  $("b-encargos").hidden = !suyos.length; $("cuantos").textContent = suyos.filter((e) => !e.acabado).length || "";
   hilos();
   if (nueva === firma) return;
   firma = nueva;
@@ -191,6 +205,7 @@ let cola = [], turno = null;
 function soltarPendientes() { const c = cola; cola = []; c.forEach(alLlegar); }
 function alLlegar(m) {
   if (m.tipo === "encargo") { const i = encargos.findIndex((e) => e.id === m.encargo.id); i < 0 ? encargos.unshift(m.encargo) : (encargos[i] = m.encargo); if (m.encargo.permiso && !document.hidden) sonar(); return pintarTarjetas(); }
+  if (m.tipo === "equipo") return oficina.datos || oficina.abierta ? sala.refrescar().catch(() => {}) : undefined;
   if (m.tipo === "conexiones") { conexiones = m.conexiones; return hilos(); }
   if (m.tipo === "llamada") { if (m.clase === "cita" || (document.hidden && !movil.matches)) sonarLlamada(m); return; }
   if (m.tipo === "dice") {
@@ -211,10 +226,12 @@ async function alCambiar(si, fuera) {
     if (siempre() && !micro.abierto) micro.abrir().then(() => boca.calentar()).catch(() => {});
     if (!dentro && !dicho) escribir(saludo(), true);
     pc.json("visible", { cuerpo: { si: !document.hidden } });
+    if (!yaDentro) { yaDentro = true; if (G.getItem("jarvis.vista") !== "cara" || !tutorialVisto()) irA(tutorialVisto() ? "oficina" : "tutorial"); }
+    else if (oficina.abierta) sala.refrescar().catch(() => {});
   }
   dentro = si; cuerpo.classList.toggle("dentro", si);
   $("donde").textContent = si ? "en línea" : fuera ? "sin conectar" : "pc apagado";
-  if (fuera) pedirCodigo(); else if (!si && !dicho) escribir("el pc no contesta. ¿está encendido?", true);
+  if (fuera) { if (oficina.abierta) sala.cerrar(); yaDentro = false; pedirCodigo(); } else if (!si && !dicho) escribir("el pc no contesta. ¿está encendido?", true);
   pintarTarjetas(); pintarLuz();
 }
 // Este aparato aún no tiene llave: la barra de escribir sirve para meter el código del PC.
@@ -233,10 +250,10 @@ const saludo = () => { const h = new Date().getHours(); return h < 6 ? "¿todav�
 // ── Cuando llama ──
 function sonarLlamada(m) {
   if (callarTimbre) return;
-  llamadaDe = m; $("motivo").textContent = m.motivo; $("llamada").hidden = false; cuerpo.classList.add("suena"); callarTimbre = timbre(); colocar();
+  llamadaDe = m; $("motivo").textContent = m.motivo; $("llamada").hidden = false; cuerpo.classList.add("suena"); callarTimbre = timbre(); ponerAspecto(); colocar();
   setTimeout(() => { if (llamadaDe === m) colgar(); }, 45000);
 }
-function colgar() { callarTimbre?.(); callarTimbre = null; llamadaDe = null; $("llamada").hidden = true; cuerpo.classList.remove("suena"); colocar(); pc.json("contestada", { cuerpo: {} }).catch(() => {}); }
+function colgar() { callarTimbre?.(); callarTimbre = null; llamadaDe = null; $("llamada").hidden = true; cuerpo.classList.remove("suena"); ponerAspecto(); colocar(); pc.json("contestada", { cuerpo: {} }).catch(() => {}); }
 function contestar(m) {
   colgar(); $("tu").textContent = "";
   const p = encargos.find((e) => e.permiso)?.permiso, frase = p ? `${m.motivo} ${p.pregunta}` : m.motivo;
@@ -245,13 +262,34 @@ function contestar(m) {
 $("colgar").onclick = colgar; $("contestar").onclick = () => contestar(llamadaDe);
 navigator.serviceWorker?.addEventListener("message", async (e) => { if (e.data === "contestar") { const s = await pc.json("estado").catch(() => null); if (s?.llamada) contestar(s.llamada); } });
 
+// ── La oficina, la cara y la cara a toda pantalla ──
+let yaDentro = false, vela = null;
+const MESA = { radar: "temas", referencias: "referencias", montaje: "editor", revisar: "alex" };
+async function irA(sitio) {
+  if (sitio === "cara") { if (oficina.abierta) sala.cerrar(); return; }
+  if (cuerpo.classList.contains("solo")) await grande(false);
+  await sala.abrir(MESA[sitio]).catch((e) => escribir(e.message, true)); ponerAspecto(); colocar(); firma = ""; pintarTarjetas();
+  if (sitio === "tutorial") tutorial({ hablar: () => irA("cara"), siempre: $("a-siempre") });
+}
+sala.preparar({ cerrado: () => { ponerAspecto(); colocar(); pintarLuz(); }, hablar: () => irA("cara") });
+$("b-oficina").onclick = () => irA("oficina");
+$("b-tutorial").onclick = () => { $("d-ajustes").close(); irA("tutorial"); };
+async function grande(si) { // para dejar una tablet o una pantalla vieja solo con la cara
+  cuerpo.classList.toggle("solo", si); $("b-grande").setAttribute("aria-label", si ? "Salir de solo la cara" : "Solo la cara");
+  try { if (si) { await document.documentElement.requestFullscreen?.(); vela = await navigator.wakeLock?.request("screen"); } else { await vela?.release(); vela = null; if (document.fullscreenElement) await document.exitFullscreen(); } } catch { /* no todos los navegadores dejan */ }
+  colocar();
+}
+$("b-grande").onclick = () => grande(!cuerpo.classList.contains("solo"));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && cuerpo.classList.contains("solo")) grande(false); });
+const enHora = () => ($("hora").textContent = new Date().toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })); enHora(); setInterval(enHora, 15000);
+
 // ── Ajustes ──
 let clavePublica = "", instalar = null;
 const abrir = (d) => { d.showModal(); };
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
-$("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.map((e) => tarjeta(e, true))); abrir($("d-encargos")); };
+$("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.filter((e) => !e.callado || e.permiso).map((e) => tarjeta(e, true))); abrir($("d-encargos")); };
 $("b-ajustes").onclick = async () => {
-  $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
+  $("a-aspecto").value = G.getItem("jarvis.aspecto") || "cara"; $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
   $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : " · natural, por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
   $("b-movil").hidden = !dentro || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname); $("movil").hidden = true;
   abrir($("d-ajustes"));
@@ -259,6 +297,7 @@ $("b-ajustes").onclick = async () => {
   $("memoria").value = (await pc.json("memoria")).texto; pintarAparatos();
 };
 $("a-siempre").onchange = async (e) => { G.setItem("jarvis.siempre", e.target.checked ? "si" : "no"); if (!e.target.checked) return micro.cerrar(); try { await micro.abrir(); boca.calentar(); } catch { e.target.checked = false; G.setItem("jarvis.siempre", "no"); } };
+$("a-aspecto").onchange = (e) => { G.setItem("jarvis.aspecto", e.target.value); ponerAspecto(); colocar(); pintarLuz(); };
 $("a-callada").onchange = (e) => { boca.callada = e.target.checked; G.setItem("jarvis.callada", e.target.checked ? "si" : "no"); if (e.target.checked) boca.callar(); };
 boca.callada = G.getItem("jarvis.callada") === "si";
 const prueba = () => { boca.callar(); boca.decir("Así sueno ahora."); boca.acabar(); };
@@ -297,7 +336,7 @@ $("barra").onsubmit = (e) => { e.preventDefault(); const t = $("texto").value.tr
 addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && dentro && !e.target.closest("input, textarea, select, button, summary, dialog")) { e.preventDefault(); tocar(); } });
 addEventListener("resize", colocar); new ResizeObserver(colocar).observe($("tarjetas"));
 document.addEventListener("visibilitychange", () => { if (dentro) pc.json("visible", { cuerpo: { si: !document.hidden } }).catch(() => {}); });
-colocar(); pintarLuz();
+ponerAspecto(); colocar(); pintarLuz();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 const fallo = await pc.entrar();

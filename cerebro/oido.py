@@ -1,12 +1,14 @@
 """El oído: pasa voz a texto en el PC, con la tarjeta gráfica si puede. Nada de lo que oye sale de aquí.
 
 Se queda encendido. Recibe una línea por frase (audio en base64) y contesta otra con el texto.
+Con `--archivo grabacion.wav es` pasa a texto un archivo entero y se apaga.
 """
 import base64
 import ctypes
 import json
 import os
 import sys
+import wave
 
 import numpy as np
 
@@ -44,9 +46,27 @@ def cargar():
     return None, None
 
 
+def archivo(ruta, idioma):
+    """Un archivo entero, con el momento exacto de cada palabra. Lo usa Claudio para cortar."""
+    modelo, _ = cargar()
+    if not modelo:
+        sys.exit("Falta el modelo de voz: abre «Preparar Jarvis.cmd»")
+    with wave.open(ruta, "rb") as w:  # se lee aquí: según la versión, faster-whisper falla al abrir archivos
+        audio = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768
+    trozos, _ = modelo.transcribe(
+        audio, language=None if idioma == "auto" else idioma, beam_size=5, vad_filter=True,
+        condition_on_previous_text=False, word_timestamps=True, initial_prompt=PISTAS if idioma == "es" else None)
+    frases = [{"inicio": round(t.start, 2), "fin": round(t.end, 2), "texto": t.text.strip(),
+               "palabras": [[round(p.start, 2), round(p.end, 2), p.word.strip()] for p in t.words or []]}
+              for t in trozos if t.no_speech_prob < 0.8]
+    print(json.dumps({"frases": frases}, ensure_ascii=False), flush=True)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     preparar_grafica()
+    if "--archivo" in sys.argv:
+        return archivo(*sys.argv[2:4])
     modelo, sitio = cargar()
     print(json.dumps({"listo": bool(modelo), "sitio": sitio}), flush=True)
     if not modelo:
