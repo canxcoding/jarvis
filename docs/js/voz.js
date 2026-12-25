@@ -50,20 +50,21 @@ export class Micro {
   }
 }
 
-// La boca usa las voces que ya trae el navegador, gratis. Las del aparato no salen de él;
-// las naturales suenan mejor, pero el texto que leen pasa por internet.
+// La boca usa las voces que ya trae el navegador, gratis. Las naturales suenan a persona, pero el texto que leen pasa por internet.
+// Las antiguas de Windows suenan a robot: solo hablan si no hay otra o si se va la conexión.
+const ROBOT = /^Microsoft (Helena|Laura|Pablo|Sabina|Ra[uú]l)\b(?!.*(Natural|Online))/i;
 export class Boca {
   hablando = false; #resto = ""; #cola = 0; #cerrada = true; #golpe = 0;
   constructor(alCambiar) {
     this.alCambiar = alCambiar; this.callada = false;
     const s = this.s = window.speechSynthesis;
     if (!s) return;
-    const mirar = () => { this.voces = s.getVoices().filter((v) => v.lang.toLowerCase().startsWith("es")); };
+    const mirar = () => { const v = s.getVoices().filter((x) => x.lang.toLowerCase().startsWith("es")), buenas = v.filter((x) => !ROBOT.test(x.name)); this.voces = (buenas.length ? buenas : v).sort((x, y) => /es[-_]ES/i.test(y.lang) - /es[-_]ES/i.test(x.lang)); this.reserva = v.find((x) => x.localService && /es[-_]ES/i.test(x.lang)); };
     mirar(); s.addEventListener?.("voiceschanged", mirar);
   }
   voz() {
     const guardada = localStorage.getItem("jarvis.voz"), v = this.voces || [];
-    return v.find((x) => x.voiceURI === guardada) || v.find((x) => /es[-_]ES/i.test(x.lang) && /(alvaro|álvaro|pablo)/i.test(x.name)) || v.find((x) => /es[-_]ES/i.test(x.lang)) || v[0];
+    return v.find((x) => x.voiceURI === guardada) || v.find((x) => /es[-_]ES/i.test(x.lang) && /(alvaro|álvaro)/i.test(x.name)) || v.find((x) => /es[-_]ES/i.test(x.lang) && /natural/i.test(x.name)) || v.find((x) => /es[-_]ES/i.test(x.lang)) || v[0];
   }
   // Las voces naturales vienen de internet y la primera vez tardan más de un segundo.
   // Se despiertan con un sonido mudo mientras tú todavía estás hablando.
@@ -83,17 +84,21 @@ export class Boca {
     }
   }
   acabar() { this.#cerrada = true; const r = this.#resto; this.#resto = ""; this.#frase(r); this.#mirar(); }
-  #frase(texto) {
+  #frase(texto, otra) {
     const limpio = texto.replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "").trim();
     if (!limpio || this.callada || !this.s) return;
-    const f = new SpeechSynthesisUtterance(limpio), v = this.voz();
+    const f = new SpeechSynthesisUtterance(limpio), v = otra || this.voz();
     if (v) f.voice = v;
     f.lang = v?.lang || "es-ES"; f.rate = +(localStorage.getItem("jarvis.ritmo") || 1.12);
     this.#cola++; this.usada = performance.now();
     f.onstart = () => { if (!this.hablando) { this.hablando = true; this.alCambiar(true); } };
     f.onboundary = () => { this.#golpe = 1; };
     f.onend = () => { this.#cola--; this.#mirar(); };
-    f.onerror = (e) => { if (e.error === "not-allowed") this.alBloqueo?.(); f.onend(); };
+    f.onerror = (e) => {
+      if (e.error === "not-allowed") this.alBloqueo?.();
+      else if (!otra && v && !v.localService && this.reserva && /network|synthesis|unavailable/.test(e.error)) this.#frase(texto, this.reserva); // sin conexión, mejor un robot que el silencio
+      f.onend();
+    };
     this.s.speak(f);
   }
   #mirar() { if (this.#cerrada && this.#cola <= 0) { this.#cola = 0; const h = this.hablando; this.hablando = false; if (h) this.alCambiar(false); } }

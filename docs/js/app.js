@@ -290,7 +290,7 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 $("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.filter((e) => !e.callado || e.permiso).map((e) => tarjeta(e, true))); abrir($("d-encargos")); };
 $("b-ajustes").onclick = async () => {
   $("a-aspecto").value = G.getItem("jarvis.aspecto") || "cara"; $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
-  $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : " · natural, por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
+  $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : /natural/i.test(v.name) ? " · natural, por internet" : " · por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
   $("b-movil").hidden = !dentro || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname); $("movil").hidden = true;
   abrir($("d-ajustes"));
   if (!dentro) return;

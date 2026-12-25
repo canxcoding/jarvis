@@ -92,7 +92,7 @@ De fábrica, el equipo tiene un criterio general. Si tienes apuntes, tu estilo e
 - Usa la suscripción de Claude de quien lo enciende y gasta de sus límites. Es para uso personal: no sirve para dar servicio a otras personas.
 - Lee el correo, el calendario y Notion con las conexiones que tengas puestas en claude.ai. Para enviar, crear o borrar siempre pregunta, con una excepción que activas tú: añadir filas a tu lista del radar en Notion, y a ninguna otra parte.
 - WhatsApp: escribe el mensaje, pero lo envías tú.
-- Las voces que en ajustes ponen «por internet» suenan mejor, pero mandan a Microsoft el texto que leen. Las demás no salen del PC.
+- Jarvis habla con las voces naturales de Edge, que son gratis pero mandan a Microsoft el texto que leen. Chrome no las tiene: usa una de Google, que también pasa por internet y suena peor. Las antiguas de Windows, que no salen del PC, solo hablan si no hay otra. Si no quieres que salga nada, activa «en silencio».
 
 ## Lo que no se sube nunca
 
