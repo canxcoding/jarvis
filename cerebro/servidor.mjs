@@ -6,7 +6,9 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { AQUI, config, NOMBRE, leer, guardar } from "./claude.mjs";
-import { Rapido, recordar, leerMemoria, escribirMemoria } from "./rapido.mjs";
+import { Rapido } from "./rapido.mjs";
+import { recordar, leerMemoria, escribirMemoria, leerDiario, escribirDiario } from "./memoria.mjs";
+import { libreta, nombrar, apuntarIdea, cambiarEstado } from "./libreta.mjs";
 import { Encargos } from "./encargos.mjs";
 import { Oido, llamada } from "./oido.mjs";
 import * as llaves from "./llaves.mjs";
@@ -49,14 +51,14 @@ const oido = new Oido(config, (listo, sitio) => { console.log(listo ? `  oído �
 
 // La oficina: el equipo que trabaja en tu contenido. Cuando algo cambia, la pantalla vuelve a pedir la foto (como mucho, cuatro veces por segundo).
 let cambia = null;
+const decir = (t, tarea) => { // frases cortas ya escritas: no gastan nada y salen al momento
+  const para = tarea?.para && oyentes.has(tarea.para) ? tarea.para : undefined, id = "e" + Date.now().toString(36);
+  rapido.haDicho(t); contar({ tipo: "dice", id, t }, para); contar({ tipo: "dice", id, fin: true }, para);
+  if (tarea?.para && ![...oyentes.keys()].some(mirando)) llamar("resultado", t);
+};
 const oficina = montarOficina({
-  encargos, oido: () => oido.listo, movil: () => direccionMovil, citas: () => citas,
+  encargos, decir, oido: () => oido.listo, movil: () => direccionMovil, citas: () => citas,
   avisar: () => { cambia ||= setTimeout(() => { cambia = null; contar({ tipo: "equipo" }); }, 250); },
-  decir: (t, tarea) => { // frases cortas ya escritas: no gastan nada y salen al momento
-    const para = tarea?.para && oyentes.has(tarea.para) ? tarea.para : undefined, id = "e" + Date.now().toString(36);
-    rapido.haDicho(t); contar({ tipo: "dice", id, t }, para); contar({ tipo: "dice", id, fin: true }, para);
-    if (tarea?.para && ![...oyentes.keys()].some(mirando)) llamar("resultado", t);
-  },
 });
 rapido.pizarra = oficina.pizarra;
 
@@ -153,10 +155,13 @@ const API = {
     const manda = abrirChorro(res), t0 = Date.now();
     let primera = 0;
     try {
-      await rapido.hablar(texto.trim(), {
+      await rapido.hablar(nombrar(texto.trim()), {
         alDecir: (t) => { primera ||= Date.now() - t0; manda({ t }); },
-        alOrden: (orden, valor) => {
-          if (orden === "ENCARGO") manda({ encargo: encargos.nuevo(valor, yo.id).id });
+        alOrden: (orden, dicho) => {
+          const valor = nombrar(dicho), luego = (t, acta = t) => { decir(t, { para: yo.id }); rapido.consta(acta); };
+          if (orden === "IDEA" && libreta) apuntarIdea(encargos, valor, yo.id, luego);
+          else if (orden === "ESTADO" && libreta) cambiarEstado(encargos, valor, yo.id, luego);
+          else if (orden === "ENCARGO") manda({ encargo: encargos.nuevo(valor, yo.id).id });
           else if (orden === "RECUERDA") { recordar(valor); manda({ recuerda: valor }); }
           else if (orden === "WHATSAPP") manda({ whatsapp: valor });
           else if (orden === "LLAMA") manda({ llama: apuntarLlamada(valor) });
@@ -203,8 +208,13 @@ const API = {
   "POST /api/permiso": async (req, res) => { const { id, si } = await enJson(req); json(res, { vale: encargos.responder(id, si) }); },
   "POST /api/cancelar": async (req, res) => { const { id } = await enJson(req); json(res, { vale: encargos.cancelar(id) }); },
   "POST /api/contestada": (req, res) => { pendiente = null; json(res, {}); },
-  "GET /api/memoria": (req, res) => json(res, { texto: leerMemoria() }),
-  "POST /api/memoria": async (req, res) => { const { texto } = await enJson(req); if (typeof texto !== "string" || texto.length > 20000) return json(res, { error: "No vale" }, 400); escribirMemoria(texto); rapido.reiniciar(); json(res, {}); },
+  "GET /api/memoria": (req, res) => json(res, { texto: leerMemoria(), diario: leerDiario() }),
+  "POST /api/memoria": async (req, res) => {
+    const { texto, diario } = await enJson(req), vale = (t) => typeof t === "string" && t.length <= 60000;
+    if (!vale(texto) || (diario !== undefined && !vale(diario))) return json(res, { error: "No vale" }, 400);
+    escribirMemoria(texto); if (diario !== undefined) escribirDiario(diario);
+    rapido.reiniciar(); json(res, {});
+  },
   "POST /api/avisos": async (req, res, yo) => { const { aviso } = await enJson(req); if (aviso && !(direccionBuena(aviso.endpoint) && aviso.keys?.p256dh && aviso.keys?.auth)) return json(res, { error: "No vale" }, 400); llaves.ponerAviso(yo.id, aviso || null); json(res, {}); },
   "GET /api/aparatos": (req, res) => json(res, llaves.listar()),
   "POST /api/olvidar": async (req, res) => { const { id } = await enJson(req); llaves.olvidar(id); for (const o of oyentes.get(id) || []) o.res.end(); json(res, {}); },
@@ -281,7 +291,7 @@ servidor.listen(config.puerto, "127.0.0.1", async () => {
   encargos.preparar();
   setTimeout(() => oficina.taller().catch(() => {}), 45000); // cuando el oído ya ha tenido tiempo de arrancar
   const t = Date.now();
-  rapido.calentar().then(() => console.log(`  voz   · lista (${((Date.now() - t) / 1000).toFixed(1)} s)`), (e) => console.log("  voz   ·", e.message));
+  rapido.calentar().then(() => { console.log(`  voz   · lista (${((Date.now() - t) / 1000).toFixed(1)} s)`); rapido.ponerseAlDia(); }, (e) => console.log("  voz   ·", e.message));
 });
 
 function apagar() { despierto(false); rapido.apagar(); encargos.apagar(); oido.apagar(); process.exit(0); }

@@ -4,6 +4,10 @@ import { createInterface } from "node:readline";
 import path from "node:path";
 import { AQUI } from "./claude.mjs";
 
+// Cuando solo hay silencio o ruido, Whisper a veces se inventa que has dicho su propia lista de palabras de ayuda.
+const llano = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const esEco = (texto, palabras) => { const t = llano(texto); return t.split(" ").length >= 3 && ` ${llano(palabras || "")} `.includes(` ${t} `); };
+
 export class Oido {
   #hijo; #pendientes = new Map(); #n = 0; listo = false;
   constructor({ oido, palabras }, alCambiar) {
@@ -15,7 +19,7 @@ export class Oido {
       if ("listo" in m) { this.listo = m.listo; return alCambiar(m.listo, m.sitio); }
       const p = this.#pendientes.get(m.id);
       this.#pendientes.delete(m.id);
-      m.error ? p?.mal(new Error(m.error)) : p?.bien(m.texto);
+      m.error ? p?.mal(new Error(m.error)) : p?.bien(esEco(m.texto, palabras) ? "" : m.texto);
     });
     const caido = () => { this.listo = false; for (const p of this.#pendientes.values()) p.mal(new Error("El oído se ha apagado")); this.#pendientes.clear(); alCambiar(false); };
     this.#hijo.on("error", caido).on("close", caido);

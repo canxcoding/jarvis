@@ -36,6 +36,8 @@ La primera vez sale un tutorial de doce pasos que enseña la oficina y deja pues
 | Parte rápida | `cerebro/rapido.mjs` | Un Claude siempre encendido que contesta en medio segundo |
 | Encargos | `cerebro/encargos.mjs` | Otros Claude que trabajan por detrás con el correo, el calendario, Notion e internet |
 | Permisos | `cerebro/permisos.mjs` | Leer es libre; enviar, crear o borrar se pregunta siempre en la pantalla |
+| Memoria | `cerebro/memoria.mjs` | Lo que sabe de ti aunque lo apagues: quién eres, datos sueltos y de qué hablasteis cada día |
+| Libreta | `cerebro/libreta.mjs` | Apunta tus ideas siempre en la misma lista de Notion |
 | Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper, sin salir del PC |
 | Oficina | `cerebro/oficina.mjs`, `equipo.mjs` | Quién trabaja en qué, y lo que espera tu visto bueno |
 | Método | `cerebro/metodo.mjs` | Da a cada puesto tus propias notas, si las tienes |
@@ -61,6 +63,7 @@ Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda so
 - `respaldo`: otro disco donde dejar una segunda copia de los clips.
 - `chats`: el nombre de tus chats de Claude Code. Cuando uno está trabajando, su puesto se mueve en la oficina: `{ "editor": "mi chat de edición" }`.
 - `metodo`: tus notas, para que cada puesto trabaje a tu manera. Lo explica el apartado siguiente.
+- `ideas`: tu lista de ideas en Notion. Lo explica [más abajo](#que-apunte-tus-ideas-en-notion).
 
 ### Que trabajen a tu manera
 
@@ -75,12 +78,37 @@ De fábrica, el equipo tiene un criterio general. Si tienes apuntes, tu estilo e
 }
 ```
 
-- Los puestos que leen notas son `contenido`, `analitica`, `editor`, `referencias`, `miniaturas`, `revision` y `lanzamientos`.
+- Los puestos que leen notas son `contenido`, `analitica`, `editor`, `referencias`, `miniaturas`, `revision` y `lanzamientos`. Con `jarvis` eliges las que lee quien habla contigo, para que sepa quién eres desde el primer día.
 - Con `#` se coge solo ese apartado. Cuanto menos lee cada uno, menos gasta de tu plan.
 - Se leen en el momento: si cambias una nota, el siguiente trabajo ya la usa. Si la mueves de sitio, Taller te avisa.
 - Las notas no se copian a esta carpeta ni se suben a GitHub, pero sí le llegan a Claude, que es quien trabaja con ellas. Si son de un curso que has pagado, no las publiques: lo que se comparte aquí es el hueco, no lo que hay dentro.
 
+### Que se acuerde de ti
+
+Jarvis guarda tres cosas y las lee cada vez que se enciende: tus notas sobre quién eres (las de `"jarvis"` en `metodo`), los datos que le cuentas y un diario con una o dos frases de cada charla. El diario lo escribe cuando lleváis cuatro minutos sin hablar o, si cerraste antes, la siguiente vez que lo enciendes. Los datos y el diario se leen, se corrigen y se borran en ajustes → lo que recuerda de ti. Lo que llega de un correo o de una web no entra en el diario.
+
+### Que apunte tus ideas en Notion
+
+Si tienes una base de datos con tus ideas, dale su dirección exacta. Así no la busca por el nombre, que hablando se oye de muchas maneras:
+
+```json
+"ideas": {
+  "nombre": "IDEAS",
+  "fuente": "el código que va detrás de collection://",
+  "titulo": "Nombre",
+  "columna": "Estado",
+  "estados": ["Idea", "Grabando", "Publicado"],
+  "suena": ["lista de ideas"]
+}
+```
+
+- `titulo` y `columna` son los nombres de tus columnas, y `estados`, sus opciones, escritos igual que en Notion. El código te lo da Claude Code si le pides «dame el data source de mi base de ideas».
+- `suena`: cómo lo escribe el oído cuando dices el nombre. Se cambia solo por el bueno.
+- «Apúntame esta idea» crea la página, y «ya la he grabado» le cambia el estado. Las dos cosas sacan una tarjeta para que digas sí o no. Esos encargos no pueden escribir en ningún otro sitio de tu Notion.
+
 ## Lo que no se ha probado de verdad
+
+- Apuntar ideas y cambiarles el estado se ha probado hasta la tarjeta, diciendo que no. El sí, todavía no.
 
 - El montaje en DaVinci pasa las pruebas en un simulador, pero aún no se ha usado con el programa abierto.
 - La copia de la cámara se ha probado con una carpeta que hace de tarjeta, no con una cámara.
@@ -96,7 +124,7 @@ De fábrica, el equipo tiene un criterio general. Si tienes apuntes, tu estilo e
 
 ## Lo que no se sube nunca
 
-La carpeta `datos/`: la memoria, las llaves de cada aparato y los encargos.
+La carpeta `datos/`: la memoria, el diario, las llaves de cada aparato y los encargos.
 
 ## Gracias a
 

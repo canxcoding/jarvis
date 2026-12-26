@@ -294,7 +294,7 @@ $("b-ajustes").onclick = async () => {
   $("b-movil").hidden = !dentro || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname); $("movil").hidden = true;
   abrir($("d-ajustes"));
   if (!dentro) return;
-  $("memoria").value = (await pc.json("memoria")).texto; pintarAparatos();
+  const m = await pc.json("memoria"); $("memoria").value = m.texto; $("diario").value = m.diario || ""; pintarAparatos();
 };
 $("a-siempre").onchange = async (e) => { G.setItem("jarvis.siempre", e.target.checked ? "si" : "no"); if (!e.target.checked) return micro.cerrar(); try { await micro.abrir(); boca.calentar(); } catch { e.target.checked = false; G.setItem("jarvis.siempre", "no"); } };
 $("a-aspecto").onchange = (e) => { G.setItem("jarvis.aspecto", e.target.value); ponerAspecto(); colocar(); pintarLuz(); };
@@ -303,7 +303,7 @@ boca.callada = G.getItem("jarvis.callada") === "si";
 const prueba = () => { boca.callar(); boca.decir("Así sueno ahora."); boca.acabar(); };
 $("a-voz").onchange = (e) => { G.setItem("jarvis.voz", e.target.value); prueba(); };
 $("a-ritmo").onchange = (e) => { G.setItem("jarvis.ritmo", e.target.value); prueba(); };
-$("b-memoria").onclick = async () => { await pc.json("memoria", { cuerpo: { texto: $("memoria").value } }); $("b-memoria").textContent = "guardado"; setTimeout(() => ($("b-memoria").textContent = "guardar"), 1400); };
+$("b-memoria").onclick = async () => { await pc.json("memoria", { cuerpo: { texto: $("memoria").value, diario: $("diario").value } }); $("b-memoria").textContent = "guardado"; setTimeout(() => ($("b-memoria").textContent = "guardar"), 1400); };
 $("a-avisos").onchange = async (e) => {
   try {
     const r = await navigator.serviceWorker.ready;

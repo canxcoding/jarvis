@@ -5,6 +5,7 @@ import * as radar from "./radar.mjs";
 import { proyectos } from "./montaje.mjs";
 import { noche } from "./noche.mjs";
 import { lanzamiento, enMarcha, cuando } from "./lanzamientos.mjs";
+import { libreta, apuntadas } from "./libreta.mjs";
 
 const hoy = (d = 0) => new Date(Date.now() + d * 86400e3).toLocaleDateString("sv"), hora = (t) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 const plano = (t, n = 90) => String(t ?? "").replace(/\[\[|\]\]/g, "").replace(/\s+/g, " ").trim().slice(0, n); // nada de fuera puede parecer una orden
@@ -54,6 +55,7 @@ export function escribirPizarra(equipo, citas) {
     l.push(`Radar de YouTube (última pasada ${new Date(r.cuando).toLocaleDateString("sv") === hoy() ? "hoy" : new Date(r.cuando).toLocaleDateString("es-ES", { weekday: "long" })} a las ${hora(r.cuando)}): ${h.length} nuevos hoy, ${de("tema")} de sus temas y ${de("referente")} de sus canales. Los que más se salen de lo normal: ${top.map((v) => `«${plano(v.titulo, 80)}», de ${plano(v.canal, 40)}, ${String(v.veces).replace(".", ",")} veces lo normal de su canal`).join("; ") || "ninguno"}.`);
   }
   if (enMarcha()) { const x = lanzamiento(), u = x.ultimo; l.push(`Lanzamiento: ${plano(x.que)}, ${x.dia}${x.hora ? " a las " + x.hora : ""}, ${cuando()}.${u ? ` Lo que le tocaba el ${new Date(u.cuando).toLocaleDateString("es-ES", { weekday: "long" })}: ${u.hoy.map((y) => `${plano(y.que, 140)} (${y.minutos} min)`).join("; ") || "nada"}.` : ""}`); }
+  if (libreta && apuntadas().length) l.push(`Lo último que has apuntado tú en ${libreta.nombre} (dentro hay más ideas; si pregunta cuáles tiene, se miran con un ENCARGO): ${apuntadas().slice(0, 12).map((x) => `«${plano(x.titulo, 80)}» (${x.estado})`).join("; ")}.`);
   const rev = equipo.porRevisar, pro = equipo.problemas, van = equipo.tareas.filter((t) => t.estado === "trabajando"), vid = proyectos().slice(0, 4);
   l.push(`Por revisar en la oficina: ${rev.slice(0, 6).map((t) => plano(t.titulo, 60)).join("; ") || "nada"}${rev.length > 6 ? ` y ${rev.length - 6} más` : ""}.`);
   if (pro.length) l.push(`Alex avisa de: ${pro.slice(0, 4).map((p) => plano(p.que, 140)).join("; ")}.`);

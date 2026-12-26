@@ -3,8 +3,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { encender, config, NOMBRE, AQUI, DATOS, leer, guardar } from "./claude.mjs";
-import { decidir, nodoDe, partes, pregunta } from "./permisos.mjs";
-import { leerMemoria } from "./rapido.mjs";
+import { decidir, nodoDe, partes, pregunta, seSale, legible, SOBRAN } from "./permisos.mjs";
+import { leerMemoria } from "./memoria.mjs";
+import { libreta, paraEncargos } from "./libreta.mjs";
 
 const REGLAS = `Eres la parte de Jarvis que hace los encargos de ${NOMBRE}. Trabajas en segundo plano; nadie puede responderte preguntas.
 - Haz justo lo que pide el encargo, sin añadir pasos.
@@ -30,12 +31,12 @@ export class Encargos {
     const archivo = path.join(DATOS, `puente-${id}.json`);
     fs.writeFileSync(archivo, JSON.stringify({ mcpServers: { jarvis: { command: process.execPath, args: [path.join(AQUI, "permiso-mcp.mjs")],
       env: { JARVIS_PUERTO: String(config.puerto), JARVIS_SECRETO: this.secreto, JARVIS_OBRERO: id } } } }));
-    const sobran = leer("otras-conexiones.json", []).map((s) => `mcp__claude_ai_${s}`);
+    const sobran = [...SOBRAN, ...leer("otras-conexiones.json", []).map((s) => `mcp__claude_ai_${s}`)];
     const o = { id, encargo: null };
     o.claude = encender([
       "--model", config.modeloEncargos, "--permission-mode", "default", "--permission-prompt-tool", "mcp__jarvis__permiso",
       "--mcp-config", archivo, "--tools", "WebSearch,WebFetch,ToolSearch", "--allowedTools", "WebSearch,ToolSearch",
-      ...(sobran.length ? ["--disallowedTools", sobran.join(",")] : []), "--max-turns", "40", "--system-prompt", REGLAS,
+      "--disallowedTools", sobran.join(","), "--max-turns", "40", "--system-prompt", REGLAS,
     ], (e) => this.#evento(o, e), (codigo, quejas) => {
       fs.rmSync(archivo, { force: true });
       this.#obreros.delete(id);
@@ -50,8 +51,9 @@ export class Encargos {
 
   // callado: un encargo del propio equipo. No sale en la pantalla (salvo que necesite tu permiso) y su resultado va a `callado`.
   // fijo: el único permiso que das de antemano. Solo sirve para una herramienta y un sitio concretos (ver permisos.mjs).
-  nuevo(texto, para, { callado, fijo } = {}) {
-    const e = { id: Date.now().toString(36) + (callado ? "c" + Math.random().toString(36).slice(2, 5) : ""), texto, para, ...(callado && { callado: true }), ...(fijo && { fijo }), estado: "en cola", usando: null, pasos: [], resultado: "", creado: Date.now() };
+  // solo: es de la libreta de ideas y no puede escribir en ningún otro sitio. Este sí pregunta.
+  nuevo(texto, para, { callado, fijo, solo } = {}) {
+    const e = { id: Date.now().toString(36) + (callado ? "c" + Math.random().toString(36).slice(2, 5) : ""), texto, para, ...(callado && { callado: true }), ...(fijo && { fijo }), ...(solo && { solo }), estado: "en cola", usando: null, pasos: [], resultado: "", creado: Date.now() };
     if (callado) this.#callados.set(e.id, callado);
     this.lista.unshift(e);
     this.lista = this.lista.slice(0, 30);
@@ -72,7 +74,7 @@ export class Encargos {
     o.privado = this.lista.some((x) => x.privado && Date.now() - x.creado < 24 * 3600 * 1000);
     e.estado = "trabajando";
     const ahora = new Date().toLocaleString("es-ES", { dateStyle: "full", timeStyle: "short" });
-    o.claude.decir(`Ahora: ${ahora} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).\n${e.callado ? "" : `Lo que se sabe de ${NOMBRE}:\n${leerMemoria() || "(nada)"}\n`}\nENCARGO: ${e.texto}`);
+    o.claude.decir(`Ahora: ${ahora} (${Intl.DateTimeFormat().resolvedOptions().timeZone}).\n${e.callado ? "" : `Lo que se sabe de ${NOMBRE}:\n${leerMemoria() || "(nada)"}\n${paraEncargos()}`}\nENCARGO: ${e.texto}`);
     this.#cambio(e);
     this.#siguiente();
   }
@@ -121,12 +123,14 @@ export class Encargos {
     const o = this.#obreros.get(obrero), e = o?.encargo;
     const no = (message) => ({ behavior: "deny", message });
     if (!e) return no("Este encargo ya no está en marcha.");
+    const sale = e.solo && seSale(e.solo, herramienta, datos, libreta);
+    if (sale) return no(sale);
     const que = decidir(herramienta, o.privado, config.conexiones, e.fijo, datos);
     if (que === "si" && e.fijo && Array.isArray(datos?.pages)) e.fijo.hechas = (e.fijo.hechas || 0) + datos.pages.length;
     if (que === "si") return { behavior: "allow", updatedInput: datos };
     if (que === "no") return no("Jarvis no tiene permitida esta herramienta.");
     const id = Math.random().toString(36).slice(2, 10);
-    e.permiso = { id, pregunta: pregunta(herramienta), nodo: nodoDe(herramienta)?.nodo, accion: partes(herramienta).accion, datos };
+    e.permiso = { id, pregunta: pregunta(herramienta, e.solo, libreta), nodo: nodoDe(herramienta)?.nodo, accion: partes(herramienta).accion, datos: legible(herramienta, datos, libreta, e.solo) };
     e.estado = "te espera";
     this.#cambio(e);
     this.avisar({ tipo: "permiso", para: e.para, encargo: e.id });
@@ -135,6 +139,7 @@ export class Encargos {
       this.#permisos.set(id, { obrero, responder: (r) => { clearTimeout(reloj); bien(r); } });
     });
     this.#permisos.delete(id);
+    if (si) e.permitidas = (e.permitidas || 0) + 1; else e.negado = true;
     if (e.estado === "te espera") { e.estado = "trabajando"; e.permiso = null; this.#cambio(e); }
     return si ? { behavior: "allow", updatedInput: datos } : no("Ha dicho que no. No lo intentes de otra manera.");
   }

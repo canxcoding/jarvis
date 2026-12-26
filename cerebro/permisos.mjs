@@ -7,6 +7,8 @@ const LIBRES = {
   Notion: ["notion-search", "notion-fetch", "notion-query-data-sources", "notion-get-comments", "notion-list-pages"],
   Google_Drive: ["search_files", "read_file_content", "get_file_metadata", "list_recent_files"],
 };
+// Leen, pero no hacen falta y solo servirían para sacar tarjetas de más.
+export const SOBRAN = ["mcp__claude_ai_Notion__notion-get-context", "mcp__claude_ai_Notion__notion-get-async-task"];
 const NODO = { Gmail: "correo", Google_Calendar: "calendario", Notion: "notion", Google_Drive: "drive" };
 
 export function partes(herramienta) {
@@ -36,8 +38,45 @@ export function decidir(herramienta, haVistoPrivado, conexiones, fijo, datos) {
 const sinRayas = (t) => String(t || "").replace(/^collection:\/\//, "").replaceAll("-", "").toLowerCase();
 const enSuLista = (lista, datos) => { const p = datos?.parent; return Boolean(p) && typeof p === "object" && Object.keys(p).every((k) => ["type", "data_source_id"].includes(k)) && sinRayas(p.data_source_id) === sinRayas(lista) && Array.isArray(datos.pages) && datos.pages.length <= 25; };
 
+// Los encargos de la libreta de ideas solo pueden escribir ahí, y solo lo que has pedido. Devuelve el motivo si se salen.
+export function seSale(solo, herramienta, datos, libreta) {
+  const { servicio, accion } = partes(herramienta);
+  if (herramienta === "ToolSearch" || (servicio === "Notion" && LIBRES.Notion.includes(accion))) return null;
+  if (servicio === "Notion" && solo.que === "idea" && accion === "notion-create-pages") {
+    const p = datos?.pages?.[0]?.properties || {};
+    if (!enSuLista(libreta.fuente, datos) || datos.pages.length !== 1) return `Solo se puede apuntar una página, con parent {"type":"data_source_id","data_source_id":"${libreta.fuente}"}.`;
+    return p[libreta.titulo] === solo.titulo.slice(0, 180) && p[libreta.columna] === solo.estado ? null : "El título y el estado tienen que ser los del encargo, sin cambiar ni una letra.";
+  }
+  if (servicio === "Notion" && solo.que === "estado" && accion === "notion-update-page") {
+    const p = datos?.properties || {}, claves = Object.keys(datos || {}).filter((k) => k !== "allow_async");
+    return datos?.command === "update_properties" && claves.length === 3 && datos.page_id && Object.keys(p).length === 1 && p[libreta.columna] === solo.estado ? null : `Solo se puede cambiar «${libreta.columna}» a «${solo.estado}», con command "update_properties".`;
+  }
+  return "Este encargo solo puede tocar la libreta de ideas.";
+}
+
+// Lo que se ve en la tarjeta de Notion, dicho para personas. Sale de los datos que se van a mandar, y lo que no conoce lo enseña tal cual.
+export function legible(herramienta, datos, libreta, solo) {
+  const { servicio, accion } = partes(herramienta);
+  if (servicio !== "Notion" || !datos || typeof datos !== "object") return datos;
+  const suya = (p) => libreta && p && sinRayas(p.data_source_id) === sinRayas(libreta.fuente), ve = {};
+  const cosas = (props, n = "") => { for (const [k, v] of Object.entries(props || {})) ve[(k === "title" || k === libreta?.titulo ? "qué" : k.toLowerCase()) + n] = v; };
+  if (accion === "notion-create-pages" && Array.isArray(datos.pages)) {
+    const { pages, parent, allow_async, ...resto } = datos;
+    pages.forEach((p, i) => { const n = pages.length > 1 ? ` ${i + 1}` : "", { properties, content, ...mas } = p || {}; cosas(properties, n); if (content) ve["notas" + n] = content; for (const [k, v] of Object.entries(mas)) ve[k + n] = v; });
+    return { ...ve, "dónde": suya(parent) ? libreta.nombre : parent || "una página suelta de tu Notion", ...resto };
+  }
+  if (accion === "notion-update-page") {
+    const { page_id, command, properties, content, allow_async, ...resto } = datos;
+    if (solo) ve["qué"] = solo.titulo;
+    cosas(properties); if (content) ve["texto nuevo"] = content;
+    return { ...ve, ...(command !== "update_properties" && { "qué hace": command }), ...resto, "página": page_id };
+  }
+  return datos;
+}
+
 // La pregunta que sale en la pantalla.
-export function pregunta(herramienta) {
+export function pregunta(herramienta, solo, libreta) {
+  if (solo) return solo.que === "idea" ? `¿la apunto en ${libreta.nombre}?` : `¿la paso a ${solo.estado}?`;
   const { accion } = partes(herramienta);
   if (herramienta === "WebFetch") return "¿abro esta página?";
   if (/draft/.test(accion)) return /delete/.test(accion) ? "¿borro el borrador?" : "¿lo dejo en borradores?";
