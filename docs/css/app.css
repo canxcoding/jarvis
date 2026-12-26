@@ -109,7 +109,7 @@ body.suena main, body.suena > header { opacity: 0; pointer-events: none; } main,
 
 @media (min-width: 900px) {
   main { padding-bottom: 34px; } header { padding: 18px 22px 0; }
-  dialog { inset: 14px 14px 14px auto; margin: 0; width: 420px; max-height: none; } .hoja { height: 100%; max-height: none; border-radius: 28px; padding: 26px; } .tirador { display: none; }
+  dialog { inset: 14px 14px 14px auto; margin: 0; width: 420px; height: calc(100dvh - 28px); max-height: none; } .hoja { height: 100%; max-height: none; border-radius: 28px; padding: 26px; } .tirador { display: none; }
   @keyframes hoja { from { transform: translateX(105%); } }
 }
 @media (min-width: 1000px) {

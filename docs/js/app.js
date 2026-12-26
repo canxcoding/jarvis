@@ -319,10 +319,10 @@ async function pintarAparatos() {
 $("b-movil").onclick = async () => {
   const caja = $("movil"), { enlace, codigo } = await pc.json("enlace", { cuerpo: {} });
   caja.hidden = false;
-  if (enlace) { const { dibujarQR } = await import("./qr.js"); caja.replaceChildren(dibujarQR(enlace), crea("p", "nada", "escanéalo con la cámara del móvil. vale para una vez, durante diez minutos.")); if (codigo) caja.append(crea("p", "nada", "o escríbelo en la app del móvil:"), crea("p", "codigo", codigo)); return; }
+  if (enlace) { const { dibujarQR } = await import("./qr.js"); caja.replaceChildren(dibujarQR(enlace), crea("p", "nada", "escanéalo con la cámara del móvil. vale para una vez, durante diez minutos.")); if (codigo) caja.append(crea("p", "nada", "o escríbelo en la app del móvil:"), crea("p", "codigo", codigo)); caja.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
   const ol = crea("ol"); // aún no hay red privada entre el PC y el móvil
   for (const t of ["instala Tailscale en el pc y en el móvil, con la misma cuenta.", "en el pc, abre «Conectar movil.cmd» en la carpeta de jarvis.", "vuelve aquí y dale otra vez a conectar el móvil."]) ol.append(crea("li", "", t));
-  caja.replaceChildren(ol);
+  caja.replaceChildren(ol); caja.scrollIntoView({ block: "nearest", behavior: "smooth" });
 };
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; $("b-instalar").hidden = false; });
 $("b-instalar").onclick = async () => { await instalar?.prompt(); $("b-instalar").hidden = true; };
