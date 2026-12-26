@@ -23,10 +23,14 @@ const nodos = Object.fromEntries(Object.keys(NODOS).map((n, i) => { const s = ma
 
 function colocar() {
   const w = innerWidth, h = innerHeight, estrecho = movil.matches, g = luz === garabato, solo = cuerpo.classList.contains("solo");
-  if (oficina.abierta && !llamadaDe) { $("tarjetas").style.maxHeight = "46vh"; $("charla").style.maxHeight = "30vh"; return; }
+  // Si hay que decidir algo, los botones tienen que verse sin arrastrar: en el móvil la cara se aparta.
+  const decide = estrecho && !solo ? $("tarjetas").querySelector(".permiso")?.offsetHeight || 0 : 0;
+  if (oficina.abierta && !llamadaDe) { $("tarjetas").style.maxHeight = decide ? "76vh" : "46vh"; $("charla").style.maxHeight = "30vh"; return; }
   const caja = $("tarjetas"), lado = w >= 1000 && caja.childElementCount ? 400 : 0; // en el PC, las tarjetas van a la derecha
   cuerpo.style.setProperty("--tarjetas", lado + "px");
-  const radio = solo ? Math.min(w * .3, h * .36) : estrecho ? Math.min(w * (g ? .275 : .34), h * (g ? .155 : .19)) : Math.min(h * (g ? .19 : .25), g ? 180 : 250), x = (w - lado) / 2, y = solo ? h * .46 : llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
+  let radio = solo ? Math.min(w * .3, h * .36) : estrecho ? Math.min(w * (g ? .275 : .34), h * (g ? .155 : .19)) : Math.min(h * (g ? .19 : .25), g ? 180 : 250), y = solo ? h * .46 : llamadaDe ? h * .47 : estrecho ? h * .295 : h * .32;
+  const x = (w - lado) / 2, aparta = decide && !llamadaDe && decide + 20 > (h - (y + radio * 1.3) - 92) * .64;
+  if (aparta) { radio = h * .062; y = h * .15; }
   luz.colocar(x, y, radio);
   Object.assign($("tocar").style, { left: `${x - radio * 1.1}px`, top: `${y - radio * 1.1}px`, width: `${radio * 2.2}px`, height: `${radio * 2.2}px` });
   for (const [n, [a, b]] of Object.entries(NODOS)) {
@@ -36,7 +40,7 @@ function colocar() {
   }
   // Las tarjetas y el texto nunca tapan la luz: se reparten lo que queda debajo.
   const libre = h - (y + radio * 1.3) - (estrecho ? 92 : 108);
-  caja.style.maxHeight = lado ? "" : Math.max(120, libre * .64) + "px";
+  caja.style.maxHeight = lado ? "" : Math.max(120, aparta ? Math.min(libre - 70, decide + 40) : libre * .64) + "px";
   $("charla").style.maxHeight = Math.max(64, libre - (lado || !caja.offsetHeight ? 0 : caja.offsetHeight + 14)) + "px";
   hilos();
 }
@@ -79,6 +83,7 @@ const boca = new Boca((habla) => {
   if (!habla) { ventana = performance.now() + 9000; soltarPendientes(); }
   pintarLuz();
 });
+boca.pedir = async (cuerpo) => { const r = await pc.pedir("voz", { cuerpo }); if (!r.ok) throw new Error("sin voz"); return r.arrayBuffer(); };
 
 // ── Hablar con el PC ──
 let tiempos = {};
@@ -166,19 +171,37 @@ function tarjeta(e, enLista) {
     const p = e.permiso, dl = crea("dl"), dos = crea("div", "dos"), no = crea("button", "no", "no"), si = crea("button", "si", "sí");
     t.classList.add("permiso"); t.append(crea("h3", "", p.pregunta));
     for (const [k, v] of Object.entries(p.datos || {})) { const n = NOMBRES[k] ?? k; if (!n || v === null || v === "" || v === undefined) continue; dl.append(crea("dt", "", n), crea("dd", "", valor(v))); }
-    const contesta = (r) => { si.disabled = no.disabled = true; pc.json("permiso", { cuerpo: { id: p.id, si: r } }).catch((x) => escribir(x.message, true)); };
+    const contesta = (r, mas) => { for (const b of t.querySelectorAll("button")) b.disabled = true; pc.json("permiso", { cuerpo: { id: p.id, si: r, ...mas } }).catch((x) => escribir(x.message, true)); };
     no.onclick = () => contesta(false); si.onclick = () => contesta(true);
-    dos.append(no, si); t.append(dl, dos);
+    dos.append(no, si); t.append(dl);
+    if (p.quien) t.prepend(crea("p", "quien", p.quien));
+    if (p.chat) {
+      const sitio = crea("select"), suelto = crea("input");
+      si.textContent = p.sigue ? "decírselo" : "empezar"; suelto.type = "checkbox"; suelto.setAttribute("role", "switch");
+      if (!p.sigue) {
+        for (const n of p.entorno ? p.entornos : ["", ...p.entornos]) { const o = crea("option", "", n || "elige dónde"); o.value = n; o.selected = n === p.entorno; sitio.append(o); }
+        const f = crea("label", "fila"); f.append(crea("span", "", "carpeta"), sitio); t.append(f);
+        sitio.onchange = () => { si.disabled = !sitio.value; }; sitio.onchange();
+      }
+      const f = crea("label", "fila"), s = crea("span", "", "que cambie archivos sin preguntarme"); s.append(crea("small", "", "para lo demás te sigue preguntando")); f.append(s, suelto); t.append(f);
+      si.onclick = () => contesta(true, { entorno: sitio.value, suelto: suelto.checked });
+      if (enPc && !p.sigue) { const a = crea("button", "enlace", "prefiero abrirlo en la app de claude"); a.onclick = () => (sitio.value ? contesta(true, { entorno: sitio.value, app: true }) : sitio.focus()); t.append(dos, a); return t; }
+    }
+    t.append(dos);
     return t;
   }
   const activo = ["en cola", "trabajando"].includes(e.estado), x = crea("button", "quita", "×");
   x.setAttribute("aria-label", activo ? "Cancelar" : "Quitar");
   x.onclick = () => { if (activo) pc.json("cancelar", { cuerpo: { id: e.id } }); vistos.add(e.id); G.setItem("jarvis.vistos", JSON.stringify([...vistos].slice(-60))); pintarTarjetas(); };
-  cab.append(crea("p", "que", e.texto)); if (!enLista || activo) cab.append(x);
+  cab.append(crea("p", "que", e.chat ? `${e.titulo}, en ${e.chat.entorno}` : e.titulo || e.texto)); if (!enLista || activo) cab.append(x);
   t.append(cab);
-  t.append(activo ? crea("p", "trabaja", VERBOS[e.usando] || "en ello") : conEnlaces(crea("p", "resultado"), sinMarcas(e.resultado || "")));
+  t.append(activo ? crea("p", "trabaja", VERBOS[e.usando] || (e.chat ? "claude está en ello" : "en ello")) : conEnlaces(crea("p", "resultado"), sinMarcas(e.resultado || "")));
+  if (e.informe && !activo) { const b = crea("button", "lleno", "ver el informe"); b.onclick = async () => { try { verInforme({ nombre: e.informe.nombre, ver: (await pc.json("informe", { cuerpo: { id: e.id } })).ver }); } catch (x) { escribir(x.message, true); } }; t.append(b); }
+  if (e.chat?.sesion && !activo && enPc) { const b = crea("button", "enlace", "seguirlo en la app de claude"); b.onclick = () => pc.json("enapp", { cuerpo: { id: e.id } }).catch((x) => escribir(x.message, true)); t.append(b); }
   return t;
 }
+const deChat = new Map(); // las que esperan que elijas carpeta no se vuelven a dibujar: se perdería lo elegido
+const laDe = (e) => { if (!e.permiso?.chat) return tarjeta(e); if (!deChat.has(e.permiso.id)) deChat.set(e.permiso.id, tarjeta(e)); return deChat.get(e.permiso.id); };
 let firma = "";
 function pintarTarjetas() {
   const suyos = encargos.filter((e) => !e.callado || e.permiso); // los del equipo no salen aquí, salvo que necesiten un permiso
@@ -190,7 +213,7 @@ function pintarTarjetas() {
   if (nueva === firma) return;
   firma = nueva;
   const extra = [...$("tarjetas").querySelectorAll(".suelta")];
-  $("tarjetas").replaceChildren(...extra, ...orden.map((e) => tarjeta(e)));
+  $("tarjetas").replaceChildren(...extra, ...orden.map(laDe));
 }
 function tarjetaWhatsapp(texto) {
   const t = crea("article", "tarjeta suelta"), cab = crea("header"), x = crea("button", "quita", "×"), a = crea("a", "lleno", "abrir whatsapp");
@@ -200,12 +223,44 @@ function tarjetaWhatsapp(texto) {
   $("tarjetas").prepend(t);
 }
 
+// ── Lo que se abre: un informe, aquí mismo; una página, en su sitio ──
+let enPc = false, viendo = null;
+function verInforme(x) {
+  viendo = x; $("v-nombre").textContent = x.nombre; $("v-hoja").src = pc.base + "/" + x.ver;
+  if (!$("d-informe").open) $("d-informe").showModal();
+}
+$("v-cerrar").onclick = () => $("d-informe").close();
+$("d-informe").addEventListener("close", () => { $("v-hoja").src = "about:blank"; });
+$("v-pdf").onclick = async () => {
+  const b = $("v-pdf"), v = window.open("", "_blank"); b.disabled = true; // la ventana se abre ya, con el toque: después el navegador no deja
+  try { const u = new URL(pc.base + "/" + (await pc.json("informe", { cuerpo: { ver: viendo.ver, pdf: true } })).ver, location.href).href; if (v) { v.opener = null; v.location = u; } else location.href = u; } catch (e) { v?.close(); $("d-informe").close(); escribir(e.message, true); }
+  b.disabled = false;
+};
+const yaSale = new Set();
+function abrirCosa(x, esperaba) {
+  if (yaSale.has(x.id)) return;
+  yaSale.add(x.id);
+  const visto = () => pc.json("abierto", { cuerpo: { id: x.id } }).catch(() => {});
+  if (!esperaba && !document.hidden) { // si acabas de tocar la pantalla, el navegador deja abrirla sin más
+    if (x.ver) { visto(); return verInforme(x); }
+    const v = window.open(x.url, "_blank"); if (v) { v.opener = null; return visto(); }
+  }
+  const t = crea("article", "tarjeta suelta"), cab = crea("header"), q = crea("button", "quita", "×"), b = crea(x.url ? "a" : "button", "lleno", x.ver ? "ver el informe" : "abrir");
+  const fuera = () => { visto(); setTimeout(() => t.remove(), 300); };
+  if (x.url) { b.href = x.url; b.target = "_blank"; b.rel = "noopener noreferrer"; }
+  b.onclick = () => { fuera(); if (x.ver) verInforme(x); }; q.setAttribute("aria-label", "Quitar"); q.onclick = fuera;
+  cab.append(crea("p", "que", x.nombre), q); t.append(cab, b); $("tarjetas").prepend(t);
+  if (!esperaba) sonar();
+}
+
 // ── Lo que cuenta el PC por su cuenta ──
 let cola = [], turno = null;
 function soltarPendientes() { const c = cola; cola = []; c.forEach(alLlegar); }
 function alLlegar(m) {
   if (m.tipo === "encargo") { const i = encargos.findIndex((e) => e.id === m.encargo.id); i < 0 ? encargos.unshift(m.encargo) : (encargos[i] = m.encargo); if (m.encargo.permiso && !document.hidden) sonar(); return pintarTarjetas(); }
   if (m.tipo === "equipo") return oficina.datos || oficina.abierta ? sala.refrescar().catch(() => {}) : undefined;
+  if (m.tipo === "abre") return abrirCosa(m);
+  if (m.tipo === "voz") { boca.pc = m.voz; return; }
   if (m.tipo === "conexiones") { conexiones = m.conexiones; return hilos(); }
   if (m.tipo === "llamada") { if (m.clase === "cita" || (document.hidden && !movil.matches)) sonarLlamada(m); return; }
   if (m.tipo === "dice") {
@@ -220,7 +275,10 @@ async function alCambiar(si, fuera) {
   if (si) {
     const e = await pc.json("estado");
     encargos = e.encargos; conexiones = { web: true, ...e.conexiones };
-    $("a-avisos").checked = e.avisos; clavePublica = e.clavePublica;
+    $("a-avisos").checked = e.avisos; clavePublica = e.clavePublica; enPc = Boolean(e.pc); boca.pc = e.voz || null;
+    // La primera vez que hay voz del PC, sustituye a la que hubiera elegida si era de las que suenan a robot. Luego manda lo que elijas.
+    if (e.voz && !G.getItem("jarvis.vozpc")) { G.setItem("jarvis.vozpc", "si"); if (!/natural/i.test(G.getItem("jarvis.voz") || "natural")) G.removeItem("jarvis.voz"); }
+    for (const x of e.abrir || []) abrirCosa(x, true);
     if (e.llamada && location.search === "?contestar") { history.replaceState(null, "", location.pathname); contestar(e.llamada); }
     else if (e.llamada && !fuera) sonarLlamada(e.llamada);
     if (siempre() && !micro.abierto) micro.abrir().then(() => boca.calentar()).catch(() => {});
@@ -290,7 +348,9 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 $("b-encargos").onclick = () => { $("lista").replaceChildren(...encargos.filter((e) => !e.callado || e.permiso).map((e) => tarjeta(e, true))); abrir($("d-encargos")); };
 $("b-ajustes").onclick = async () => {
   $("a-aspecto").value = G.getItem("jarvis.aspecto") || "cara"; $("a-siempre").checked = siempre(); $("a-callada").checked = boca.callada; $("a-ritmo").value = G.getItem("jarvis.ritmo") || 1.12;
-  $("a-voz").replaceChildren(...(boca.voces || []).map((v) => { const o = crea("option", "", v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : /natural/i.test(v.name) ? " · natural, por internet" : " · por internet")); o.value = v.voiceURI; o.selected = v === boca.voz(); return o; }));
+  const suena = boca.vozPc(), grupo = (titulo, voces) => { const g = crea("optgroup"); g.label = titulo; for (const [valor, nombre, puesta] of voces) { const o = crea("option", "", nombre); o.value = valor; o.selected = puesta; g.append(o); } return g; };
+  $("a-voz").replaceChildren(...(boca.pc ? [grupo("hechas en tu pc", ["M", "F"].flatMap((s) => boca.pc.voces.filter((v) => v[0] === s)).map((v) => ["pc:" + v, `${v[0] === "M" ? "hombre" : "mujer"} ${v.slice(1)}`, v === suena]))] : []),
+    grupo("de este aparato", (boca.voces || []).map((v) => [v.voiceURI, v.name.replace(/^Microsoft |\s*(Online|-).*$/g, "") + (v.localService ? "" : /natural/i.test(v.name) ? " · natural, por internet" : " · por internet"), !suena && v === boca.voz()])));
   $("b-movil").hidden = !dentro || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname); $("movil").hidden = true;
   abrir($("d-ajustes"));
   if (!dentro) return;
@@ -334,6 +394,7 @@ $("b-voz").onclick = () => (cuerpo.classList.contains("fuera") && !$("texto").va
 $("texto").oninput = pintarLuz;
 $("barra").onsubmit = (e) => { e.preventDefault(); const t = $("texto").value.trim(); if (!t) return; $("texto").value = ""; pintarLuz(); cuerpo.classList.contains("fuera") ? meterCodigo(t) : mandar(t); };
 addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && dentro && !e.target.closest("input, textarea, select, button, summary, dialog")) { e.preventDefault(); tocar(); } });
+for (const x of ["pointerdown", "keydown"]) addEventListener(x, () => { if (boca.pc) boca.despertar(); }, { passive: true }); // sin un toque, el navegador no deja sonar nada
 addEventListener("resize", colocar); new ResizeObserver(colocar).observe($("tarjetas"));
 document.addEventListener("visibilitychange", () => { if (dentro) pc.json("visible", { cuerpo: { si: !document.hidden } }).catch(() => {}); });
 ponerAspecto(); colocar(); pintarLuz();

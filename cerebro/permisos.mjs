@@ -42,6 +42,7 @@ const enSuLista = (lista, datos) => { const p = datos?.parent; return Boolean(p)
 export function seSale(solo, herramienta, datos, libreta) {
   const { servicio, accion } = partes(herramienta);
   if (herramienta === "ToolSearch" || (servicio === "Notion" && LIBRES.Notion.includes(accion))) return null;
+  if (solo.que === "buscar") return "Este encargo solo puede buscar en Notion.";
   if (servicio === "Notion" && solo.que === "idea" && accion === "notion-create-pages") {
     const p = datos?.pages?.[0]?.properties || {};
     if (!enSuLista(libreta.fuente, datos) || datos.pages.length !== 1) return `Solo se puede apuntar una página, con parent {"type":"data_source_id","data_source_id":"${libreta.fuente}"}.`;
@@ -85,4 +86,19 @@ export function pregunta(herramienta, solo, libreta) {
   if (/event/.test(accion)) return /create/.test(accion) ? "¿lo apunto?" : "¿cambio la cita?";
   if (/create|update|move|duplicate/.test(accion)) return "¿lo escribo?";
   return "¿sigo?";
+}
+
+// ── Los chats de Claude Code que abres desde aquí: lo que pregunta es otra cosa (órdenes y archivos), y se enseña entero ──
+export function preguntaChat(herramienta) {
+  if (/^(Bash|PowerShell)$/.test(herramienta)) return "¿le dejo hacer esto en tu pc?";
+  if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(herramienta)) return "¿le dejo cambiar este archivo?";
+  if (/^Web(Fetch|Search)$/.test(herramienta)) return "¿le dejo abrir esta página?";
+  return "¿le dejo seguir?";
+}
+export function legibleChat(herramienta, datos = {}) {
+  const corta = (t) => (String(t).length > 3000 ? `${String(t).slice(0, 3000)}\n… y ${String(t).length - 3000} letras más, que aquí no caben` : t);
+  if (/^(Bash|PowerShell)$/.test(herramienta)) return { "para qué": datos.description, orden: datos.command };
+  if (herramienta === "Write") return { archivo: datos.file_path, "texto nuevo": corta(datos.content) };
+  if (herramienta === "Edit") return { archivo: datos.file_path, quita: corta(datos.old_string), pone: corta(datos.new_string) };
+  return { herramienta, ...Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, typeof v === "string" ? corta(v) : v])) };
 }

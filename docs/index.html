@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.ts.net; media-src 'self' https://*.ts.net; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.ts.net; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.ts.net; media-src 'self' https://*.ts.net; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.ts.net; frame-src 'self' https://*.ts.net; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070a12">
@@ -66,6 +66,8 @@
   <details><summary class="fila"><span>aparatos</span><i>→</i></summary><div id="aparatos"></div></details>
   <p id="medida"></p>
 </div></dialog>
+
+<dialog id="d-informe" aria-label="Informe"><div id="v-barra"><p id="v-nombre"></p><button id="v-pdf" class="suave">pdf</button><button id="v-cerrar" class="suave" aria-label="Cerrar">×</button></div><iframe id="v-hoja" title="Informe" sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe></dialog>
 
 <div id="llamada" hidden role="dialog" aria-modal="true" aria-label="Jarvis te llama">
   <p>jarvis</p>

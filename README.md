@@ -39,6 +39,10 @@ La primera vez sale un tutorial de doce pasos que enseña la oficina y deja pues
 | Memoria | `cerebro/memoria.mjs` | Lo que sabe de ti aunque lo apagues: quién eres, datos sueltos y de qué hablasteis cada día |
 | Libreta | `cerebro/libreta.mjs` | Apunta tus ideas siempre en la misma lista de Notion |
 | Oído | `cerebro/oido.py` | Pasa la voz a texto con Whisper, sin salir del PC |
+| Boca | `cerebro/boca.mjs`, `boca.py` | Hace la voz en el PC con Supertonic 3 y se la manda al móvil |
+| Abrir | `cerebro/abrir.mjs` | Abre páginas de Notion, búsquedas y webs en el PC o en el móvil |
+| Informes | `cerebro/informes.mjs` | Hojas diseñadas, con gráficos, para ver, mandar al móvil o imprimir |
+| Chats | `cerebro/tareas.mjs` | Dice cómo van tus tareas de Claude Code y abre chats nuevos en la carpeta que toque |
 | Oficina | `cerebro/oficina.mjs`, `equipo.mjs` | Quién trabaja en qué, y lo que espera tu visto bueno |
 | Método | `cerebro/metodo.mjs` | Da a cada puesto tus propias notas, si las tienes |
 | Radar | `cerebro/radar.mjs`, `noche.mjs` | Lee los canales públicos de YouTube, sin claves, y hace la vuelta de cada mañana |
@@ -52,7 +56,7 @@ Está hecho para Windows. Hace falta [Claude Code](https://code.claude.com/docs)
 
 1. Doble clic en `Preparar Jarvis.cmd`, solo la primera vez. Mira qué falta y pregunta antes de descargar nada.
 2. Doble clic en `Encender Jarvis.cmd`. La ventana negra es el cerebro: si la cierras, se apaga.
-3. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes (la rueda de arriba a la izquierda) → conectar el móvil. Si usas otra VPN en el PC, apágala: puede cortarle el paso a Tailscale. **Esta parte todavía no se ha probado con un móvil de verdad.**
+3. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes (la rueda de arriba a la izquierda) → conectar el móvil. Si usas otra VPN en el PC, apágala: puede cortarle el paso a Tailscale.
 
 Con una tarjeta gráfica NVIDIA entiende la voz al momento. Sin ella también funciona, pero tarda unos dos segundos más.
 
@@ -64,6 +68,10 @@ Tu nombre, el modelo o el puerto se cambian en `datos/config.json`, que manda so
 - `chats`: el nombre de tus chats de Claude Code. Cuando uno está trabajando, su puesto se mueve en la oficina: `{ "editor": "mi chat de edición" }`.
 - `metodo`: tus notas, para que cada puesto trabaje a tu manera. Lo explica el apartado siguiente.
 - `ideas`: tu lista de ideas en Notion. Lo explica [más abajo](#que-apunte-tus-ideas-en-notion).
+- `voz`: la voz hecha en tu PC que suena en todos tus aparatos, de `M1` a `M5` (hombre) o de `F1` a `F5` (mujer). Con `"navegador"` no se usa.
+- `entornos`: tus carpetas de trabajo, para los chats de Claude: `{ "mi web": { "carpeta": "C:\\…", "para": "la web y sus textos" } }`.
+- `enlaces`: páginas tuyas para abrir por su nombre: `{ "mi porfolio": "https://…" }`.
+- `informes`: la carpeta donde se guardan. Si no la pones, `Documentos\Informes de Jarvis`.
 
 ### Que trabajen a tu manera
 
@@ -106,13 +114,22 @@ Si tienes una base de datos con tus ideas, dale su dirección exacta. Así no la
 - `suena`: cómo lo escribe el oído cuando dices el nombre. Se cambia solo por el bueno.
 - «Apúntame esta idea» crea la página, y «ya la he grabado» le cambia el estado. Las dos cosas sacan una tarjeta para que digas sí o no. Esos encargos no pueden escribir en ningún otro sitio de tu Notion.
 
+- `pagina`: la dirección de esa lista en Notion, para que «ábreme mis ideas» la abra al momento.
+
+### Que abra, haga informes y mande trabajo a Claude
+
+- «Ábreme en Notion la página de…» la busca, la abre y se acuerda de dónde está. También busca en YouTube y en Google. Si se lo pides desde el móvil, se abre en el móvil; si dices «en el PC», en el PC.
+- «Hazme un informe de…» prepara una hoja con lo que le pidas. Luego vale «mándamelo al móvil» o «déjamelo para imprimir», que lo deja en PDF. Si pones tu logo en `datos/logo.svg`, los informes van firmados.
+- «¿Cómo va la tarea?» mira tus chats de Claude Code y te dice por qué paso van.
+- «Que un chat de Claude me haga…» saca una tarjeta con el encargo y la carpeta, que puedes cambiar. No empieza hasta que le das. Mientras trabaja, cada archivo que quiera cambiar te lo pregunta, salvo que enciendas «que cambie archivos sin preguntarme».
+
 ## Lo que no se ha probado de verdad
 
+- Un chat de Claude abierto desde Jarvis se ha probado diciéndole que no a cambiar un archivo. El sí, todavía no. Tampoco los botones que lo pasan a la app de Claude.
 - Apuntar ideas y cambiarles el estado se ha probado hasta la tarjeta, diciendo que no. El sí, todavía no.
-
 - El montaje en DaVinci pasa las pruebas en un simulador, pero aún no se ha usado con el programa abierto.
 - La copia de la cámara se ha probado con una carpeta que hace de tarjeta, no con una cámara.
-- El móvil, como se dice arriba.
+- El móvil se ha probado en casa, con un Android. Fuera de casa, con datos, todavía no.
 - YouTube a veces pide iniciar sesión para bajar un vídeo. Jarvis no se lo salta: trabaja con el título, la descripción y la miniatura, y lo dice. Para un estudio completo, pásale el archivo.
 
 ## Lo que conviene saber
@@ -120,7 +137,8 @@ Si tienes una base de datos con tus ideas, dale su dirección exacta. Así no la
 - Usa la suscripción de Claude de quien lo enciende y gasta de sus límites. Es para uso personal: no sirve para dar servicio a otras personas.
 - Lee el correo, el calendario y Notion con las conexiones que tengas puestas en claude.ai. Para enviar, crear o borrar siempre pregunta, con una excepción que activas tú: añadir filas a tu lista del radar en Notion, y a ninguna otra parte.
 - WhatsApp: escribe el mensaje, pero lo envías tú.
-- Jarvis habla con las voces naturales de Edge, que son gratis pero mandan a Microsoft el texto que leen. Chrome no las tiene: usa una de Google, que también pasa por internet y suena peor. Las antiguas de Windows, que no salen del PC, solo hablan si no hay otra. Si no quieres que salga nada, activa «en silencio».
+- `Preparar Jarvis.cmd` te ofrece descargar unas voces que se hacen en tu PC (Supertonic 3, unos 400 MB). Con ellas, lo que dice no pasa por ningún servicio de voz y en el móvil no suena a robot. El PC tiene que estar encendido, como para todo lo demás.
+- Sin ellas, Jarvis habla con las voces naturales de Edge, que son gratis pero mandan a Microsoft el texto que leen. Chrome no las tiene: usa una de Google, que también pasa por internet y suena peor. Las antiguas de Windows, que no salen del PC, solo hablan si no hay otra. Si no quieres que salga nada, activa «en silencio».
 
 ## Lo que no se sube nunca
 
@@ -130,7 +148,7 @@ La carpeta `datos/`: la memoria, el diario, las llaves de cada aparato y los enc
 
 La oficina, sus puestos y la forma de trabajar son de [«No Llegaba a Todo, Así que Monté un Jarvis»](https://youtu.be/wLnOCaGnqfI), de manuangles. Aquí están hechos otra vez desde cero, con otro dibujo.
 
-Las ideas de [adewaskar/jarvis](https://github.com/adewaskar/jarvis) y [sosoj92/jarvis-assistant-vocal](https://github.com/sosoj92/jarvis-assistant-vocal) para la voz; de [pixel-agents](https://github.com/pablodelucca/pixel-agents) y [claude-office](https://github.com/paulrobello/claude-office) para enseñar agentes en una oficina; y de [auto-editor](https://github.com/WyattBlue/auto-editor) para cortar por silencios. No hay código copiado. Letra Inter Tight, con licencia SIL Open Font.
+Las ideas de [adewaskar/jarvis](https://github.com/adewaskar/jarvis) y [sosoj92/jarvis-assistant-vocal](https://github.com/sosoj92/jarvis-assistant-vocal) para la voz; de [pixel-agents](https://github.com/pablodelucca/pixel-agents) y [claude-office](https://github.com/paulrobello/claude-office) para enseñar agentes en una oficina; y de [auto-editor](https://github.com/WyattBlue/auto-editor) para cortar por silencios. No hay código copiado. La voz del PC es [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), de Supertone: su modelo tiene licencia OpenRAIL-M, con usos prohibidos que conviene leer, y no va dentro de este repositorio. Letra Inter Tight, con licencia SIL Open Font.
 
 ## Licencia
 

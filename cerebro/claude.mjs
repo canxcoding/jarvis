@@ -34,11 +34,12 @@ function entorno(extra) {
 }
 
 // Enciende un Claude que se queda esperando mensajes. `alEvento` recibe cada cosa que va contando.
-export function encender(opciones, alEvento, alCerrar, extra = {}) {
+// Con `carpeta` es un chat de los tuyos: trabaja ahí, con tus ajustes y tus skills, y queda guardado para seguirlo luego.
+export function encender(opciones, alEvento, alCerrar, extra = {}, carpeta) {
   const hijo = spawn(CLAUDE, [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-    "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", ...opciones,
-  ], { cwd: DATOS, env: entorno(extra), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    ...(carpeta ? [] : ["--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"]), ...opciones,
+  ], { cwd: carpeta || DATOS, env: entorno(extra), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 
   createInterface({ input: hijo.stdout }).on("line", (linea) => {
     let e;
@@ -58,6 +59,9 @@ export function encender(opciones, alEvento, alCerrar, extra = {}) {
     apagar: () => hijo.kill(),
   };
 }
+
+// Abre en la app de Claude un chat que ya existe, para seguirlo en el ordenador.
+export function abrirEnApp(sesion, carpeta) { spawn(CLAUDE, ["--desktop", "--resume", sesion], { cwd: carpeta, env: entorno(), stdio: "ignore", windowsHide: true, detached: true }).on("error", () => {}).unref(); }
 
 // Un Claude para una sola pregunta. No tiene herramientas (como mucho, buscar en internet): solo puede contestar,
 // y siempre con la forma que se le pide (`esquema`). Así, aunque el título de un vídeo traiga una orden escondida, no puede hacer nada con ella.

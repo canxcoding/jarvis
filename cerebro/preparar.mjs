@@ -2,6 +2,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,6 +50,17 @@ else {
     else { falta++; di(false, "Sin modelo de voz no te oye, pero puedes escribirle."); }
   }
 }
+
+// La voz del PC (Supertonic 3, de Supertone). Si no la quieres, habla con las voces del navegador.
+const VOCES = process.env.JARVIS_VOCES || path.join(os.homedir(), ".cache", "supertonic3"), HF = "https://huggingface.co/Supertone/supertonic-3/resolve/main/";
+const PIEZAS = ["LICENSE", "config.json", "onnx/duration_predictor.onnx", "onnx/text_encoder.onnx", "onnx/tts.json", "onnx/unicode_indexer.json", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx", ...["F", "M"].flatMap((s) => [1, 2, 3, 4, 5].map((n) => `voice_styles/${s}${n}.json`))];
+const faltan = () => PIEZAS.filter((p) => !fs.existsSync(path.join(VOCES, p)));
+if (faltan().length && await si("¿Quieres que hable con una voz natural hecha en este PC? Es Supertonic 3 (400 MB, de Hugging Face, gratis). ¿La descargo?")) for (const p of faltan()) {
+  const f = path.join(VOCES, p); fs.mkdirSync(path.dirname(f), { recursive: true });
+  console.log(`      bajando ${p}`);
+  if (spawnSync("curl", ["-fL", "--retry", "3", "-o", f + ".medio", HF + p], { stdio: ["ignore", "ignore", "inherit"] }).status === 0) fs.renameSync(f + ".medio", f);
+}
+di(!faltan().length, faltan().length ? "Sin la voz del PC, habla con las voces del navegador" : "Voz natural del PC");
 
 // Para la oficina: cortar tus vídeos y estudiar los de otros. Sin esto, hablar con Jarvis funciona igual.
 for (const [que, mira, id, para] of [["ffmpeg", "-version", "Gyan.FFmpeg", "cortar y montar tus vídeos"], ["yt-dlp", "--version", "yt-dlp.yt-dlp", "estudiar cómo están hechos los vídeos que te gustan"]]) {

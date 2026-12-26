@@ -5,22 +5,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { AQUI, config, NOMBRE, leer, guardar } from "./claude.mjs";
+import { AQUI, config, NOMBRE, leer, guardar, abrirEnApp } from "./claude.mjs";
 import { Rapido } from "./rapido.mjs";
 import { recordar, leerMemoria, escribirMemoria, leerDiario, escribirDiario } from "./memoria.mjs";
 import { libreta, nombrar, apuntarIdea, cambiarEstado } from "./libreta.mjs";
 import { Encargos } from "./encargos.mjs";
 import { Oido, llamada } from "./oido.mjs";
+import { Boca } from "./boca.mjs";
+import { abrirPagina, enEstePc, llano } from "./abrir.mjs";
+import { entornos } from "./tareas.mjs";
+import { hacerInforme, buscarInforme, aPdf } from "./informes.mjs";
 import * as llaves from "./llaves.mjs";
 import { avisar as empujar, clavePublica, direccionBuena } from "./avisos.mjs";
-import { montarOficina, abrirPase } from "./oficina.mjs";
+import { montarOficina, abrirPase, pase } from "./oficina.mjs";
 import { TRABAJO } from "./referencias.mjs";
 import { despierto } from "./taller.mjs";
 import { carpeta, ES_VIDEO } from "./montaje.mjs";
 
 const APP = path.join(AQUI, "..", "docs");
 const SECRETO = randomBytes(24).toString("hex"); // entre este servidor y su puente de permisos
-const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".woff2": "font/woff2", ".wav": "audio/wav" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".pdf": "application/pdf", ".woff2": "font/woff2", ".wav": "audio/wav" };
 
 // ── Aparatos conectados: a cada uno le llega lo que va pasando ──
 const oyentes = new Map(); // id del aparato → conexiones abiertas
@@ -48,6 +52,7 @@ const encargos = new Encargos(SECRETO, (aviso) => {
   if (aviso.tipo === "permiso") llamar("permiso", "Necesito que me digas sí o no.", aviso.encargo);
 }, contarResultado);
 const oido = new Oido(config, (listo, sitio) => { console.log(listo ? `  oído · listo (${sitio === "cuda" ? "tarjeta gráfica" : "procesador"})` : "  oído · apagado"); contar({ tipo: "oido", listo }); });
+const boca = new Boca((b) => { console.log(b.estado ? `  boca  · lista (${b.suya})` : "  boca  · apagada"); contar({ tipo: "voz", voz: b.estado }); });
 
 // La oficina: el equipo que trabaja en tu contenido. Cuando algo cambia, la pantalla vuelve a pedir la foto (como mucho, cuatro veces por segundo).
 let cambia = null;
@@ -72,6 +77,43 @@ async function contarResultado(e) {
   } catch { contar({ tipo: "dice", id, t: e.estado === "hecho" ? "Ya está. Lo tienes en la pantalla." : "Eso no me ha salido. Tienes el motivo en la pantalla." }, para); }
   contar({ tipo: "dice", id, fin: true }, para);
   if (![...oyentes.keys()].some(mirando)) llamar("resultado", "Ya tengo lo que me pediste.", e.id);
+}
+
+// ── Abrir algo donde toca: en el PC, en el móvil, o en la pantalla desde la que hablas ──
+let paraMovil = leer("para-el-movil.json", []); // lo que has mandado al móvil y aún no has abierto
+const esPc = (id) => llaves.listar().find((a) => a.id === id)?.nombre === "este pc";
+const enPantalla = (x) => ({ tipo: "abre", id: x.id, nombre: x.nombre, ...(x.url ? { url: x.url } : { ver: pase(x.archivo) }) });
+const sinAbrir = () => paraMovil.filter((x) => Date.now() - x.cuando < 24 * 3600e3 && (x.url || fs.existsSync(x.archivo)));
+function alMovil(cosa) {
+  const x = { ...cosa, id: "a" + Date.now().toString(36), cuando: Date.now() }, moviles = [...oyentes.keys()].filter((id) => !esPc(id));
+  paraMovil = [x, ...sinAbrir()].slice(0, 10); guardar("para-el-movil.json", paraMovil);
+  for (const id of moviles) contar(enPantalla(x), id);
+  if (moviles.some(mirando)) return;
+  for (const a of llaves.conAvisos()) if (!esPc(a.id)) empujar(a.aviso, { motivo: "Te he mandado una cosa" }).catch(() => {});
+}
+const entregar = (yo) => async (cosa, donde = "") => {
+  const d = llano(donde), aqui = esPc(yo.id);
+  if (/movil|telefono/.test(d)) return alMovil(cosa);
+  if (/imprim|papel|pdf/.test(d) && cosa.archivo) {
+    try { const pdf = await aPdf(cosa.archivo); if (aqui) return enEstePc(pdf); } catch (e) { return decir(e.message, { para: yo.id }); }
+  } else if (/^(pc|ordenador)/.test(d) && !aqui) return enEstePc(cosa.url || cosa.archivo);
+  if (aqui && cosa.url) return enEstePc(cosa.url);
+  if (!aqui && !mirando(yo.id)) return alMovil(cosa); // te has ido de la app mientras tanto: te espera ahí
+  contar(enPantalla({ ...cosa, id: "a" + Date.now().toString(36) }), yo.id);
+};
+
+// Un chat de Claude Code: se busca la carpeta que has dicho y sale la tarjeta. No empieza hasta que le das.
+function pedirChat(valor, yo) {
+  const [donde, titulo = "", ...resto] = valor.split("|").map((x) => x.trim()), di = (t) => decir(t, { para: yo.id });
+  if (llano(donde) === "sigue") {
+    const u = encargos.ultimoChat;
+    return u ? encargos.proponerChat([titulo, ...resto].join(" | "), yo.id, u.chat) : di("No tengo abierto ningún chat de Claude al que contestar.");
+  }
+  const sitios = entornos(), b = llano(donde), texto = resto.join(" | ") || titulo;
+  if (!sitios.length) return di("No sé en qué carpetas trabajas con Claude. Hay que ponerlas en los datos de Jarvis.");
+  if (!texto) return di("No he pillado qué hay que pedirle. Dímelo otra vez.");
+  const sitio = sitios.find((x) => llano(x.nombre) === b) || sitios.find((x) => b && (llano(x.nombre).includes(b) || b.includes(llano(x.nombre))));
+  encargos.proponerChat(texto, yo.id, { titulo: titulo.slice(0, 60), entorno: sitio?.nombre || "" });
 }
 
 // ── "Llámame a las siete": llamadas apuntadas ──
@@ -137,7 +179,7 @@ function abrirChorro(res) {
 }
 
 const API = {
-  "GET /api/estado": (req, res, yo) => json(res, { yo: yo.id, oido: oido.listo, conexiones: encargos.conexiones, encargos: encargos.lista, citas, clavePublica, llamada: pendiente && Date.now() - pendiente.cuando < 30 * 60 * 1000 ? pendiente : null, avisos: Boolean(yo.aviso) }),
+  "GET /api/estado": (req, res, yo) => json(res, { yo: yo.id, pc: esPc(yo.id), voz: boca.estado, abrir: esPc(yo.id) ? [] : sinAbrir().map(enPantalla), oido: oido.listo, conexiones: encargos.conexiones, encargos: encargos.lista, citas, clavePublica, llamada: pendiente && Date.now() - pendiente.cuando < 30 * 60 * 1000 ? pendiente : null, avisos: Boolean(yo.aviso) }),
 
   "GET /api/eventos": (req, res, yo) => {
     const manda = abrirChorro(res), o = { res, visible: true };
@@ -166,6 +208,13 @@ const API = {
           else if (orden === "WHATSAPP") manda({ whatsapp: valor });
           else if (orden === "LLAMA") manda({ llama: apuntarLlamada(valor) });
           else if (orden === "ABRE") manda({ abre: valor.toLowerCase().split(/\s/)[0] });
+          else if (orden === "PAGINA") abrirPagina(valor, { encargos, para: yo.id, entregar: entregar(yo), decir: (t) => decir(t, { para: yo.id }), informe: buscarInforme });
+          else if (orden === "INFORME") manda({ encargo: hacerInforme(valor, { encargos, para: yo.id, alAcabar: (cosa, donde) => {
+            if (cosa) entregar(yo)(cosa, donde);
+            const papel = cosa && /imprim|papel|pdf/.test(llano(donde)), titulo = valor.split("|")[0].trim().slice(0, 80);
+            decir(!cosa ? "El informe no me ha salido. Tienes el motivo en la pantalla." : `Ya tienes el informe: ${titulo}.${papel ? " Lo he dejado también en PDF, listo para imprimir." : ""}`, { para: yo.id });
+          } }).id });
+          else if (orden === "CLAUDE") pedirChat(valor, yo);
           else if (orden === "EQUIPO") {
             const [quien, ...que] = valor.split("|");
             try { oficina.pedir(quien, que.join("|").trim(), yo.id); } catch (e) { const t = ` ${e.message}`; rapido.haDicho(t); manda({ t }); }
@@ -175,6 +224,26 @@ const API = {
       manda({ fin: true, primera, total: Date.now() - t0 });
     } catch (error) { console.log("  rápido ·", error.message); manda({ error: error.message.slice(0, 300) }); }
     res.end();
+  },
+
+  // La voz del PC: una frase entra, un trozo de sonido sale.
+  "POST /api/voz": async (req, res) => {
+    const { texto, voz, ritmo, prisa } = await enJson(req);
+    if (typeof texto !== "string" || !texto.trim() || texto.length > 900) return json(res, { error: "¿Qué?" }, 400);
+    try { const { tipo, audio } = await boca.decir({ texto, voz, ritmo, prisa }); res.writeHead(200, { "content-type": tipo, "content-length": audio.length, "cache-control": "no-store" }); res.end(audio); }
+    catch (error) { json(res, { error: error.message }, 503); }
+  },
+  "POST /api/abierto": async (req, res) => { const { id } = await enJson(req); paraMovil = paraMovil.filter((x) => x.id !== id); guardar("para-el-movil.json", paraMovil); json(res, {}); },
+  // Volver a ver un informe desde su tarjeta, o sacarlo en PDF.
+  "POST /api/informe": async (req, res) => {
+    const { id, ver, pdf } = await enJson(req), f = id ? encargos.lista.find((x) => x.id === id)?.informe?.archivo : /^pase\/\w+$/.test(ver || "") ? abrirPase(ver.slice(5)) : null;
+    if (!f || !f.endsWith(".html") || !fs.existsSync(f)) return json(res, { error: "Ese informe ya no está." }, 404);
+    try { json(res, { ver: pase(pdf ? await aPdf(f) : f) }); } catch (error) { json(res, { error: error.message }, 500); }
+  },
+  "POST /api/enapp": async (req, res, yo) => {
+    const { id } = await enJson(req), ch = encargos.lista.find((x) => x.id === id)?.chat;
+    if (!ch?.sesion || !esPc(yo.id)) return json(res, { error: "Eso solo se puede desde el PC." }, 400);
+    abrirEnApp(ch.sesion, ch.carpeta); json(res, {});
   },
 
   "POST /api/oir": async (req, res) => {
@@ -205,7 +274,7 @@ const API = {
     json(res, a === "referencia" ? { id: oficina.pedir("referencias", q.get("nota") || "", yo.id, { archivo: f }).id } : { vale: true });
   },
 
-  "POST /api/permiso": async (req, res) => { const { id, si } = await enJson(req); json(res, { vale: encargos.responder(id, si) }); },
+  "POST /api/permiso": async (req, res, yo) => { const { id, si, entorno, suelto, app } = await enJson(req); json(res, { vale: encargos.responder(id, si, { entorno, suelto: suelto === true, app: app === true && esPc(yo.id) }) }); },
   "POST /api/cancelar": async (req, res) => { const { id } = await enJson(req); json(res, { vale: encargos.cancelar(id) }); },
   "POST /api/contestada": (req, res) => { pendiente = null; json(res, {}); },
   "GET /api/memoria": (req, res) => json(res, { texto: leerMemoria(), diario: leerDiario() }),
@@ -294,5 +363,5 @@ servidor.listen(config.puerto, "127.0.0.1", async () => {
   rapido.calentar().then(() => { console.log(`  voz   · lista (${((Date.now() - t) / 1000).toFixed(1)} s)`); rapido.ponerseAlDia(); }, (e) => console.log("  voz   ·", e.message));
 });
 
-function apagar() { despierto(false); rapido.apagar(); encargos.apagar(); oido.apagar(); process.exit(0); }
+function apagar() { despierto(false); rapido.apagar(); encargos.apagar(); oido.apagar(); boca.apagar(); process.exit(0); }
 process.on("SIGINT", apagar).on("SIGTERM", apagar).on("SIGHUP", apagar);

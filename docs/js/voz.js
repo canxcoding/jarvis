@@ -50,11 +50,12 @@ export class Micro {
   }
 }
 
-// La boca usa las voces que ya trae el navegador, gratis. Las naturales suenan a persona, pero el texto que leen pasa por internet.
-// Las antiguas de Windows suenan a robot: solo hablan si no hay otra o si se va la conexión.
-const ROBOT = /^Microsoft (Helena|Laura|Pablo|Sabina|Ra[uú]l)\b(?!.*(Natural|Online))/i;
+// La boca. Habla de dos maneras:
+// - con la voz que hace el PC, que suena igual en todos tus aparatos y no pasa por internet;
+// - con las que trae este navegador, si el PC no tiene la suya o si prefieres una de ellas. Las naturales suenan a persona; las antiguas de Windows y las de muchos móviles, a robot.
+const ROBOT = /^Microsoft (Helena|Laura|Pablo|Sabina|Ra[uú]l)\b(?!.*(Natural|Online))/i, DEL_PC = "pc:";
 export class Boca {
-  hablando = false; #resto = ""; #cola = 0; #cerrada = true; #golpe = 0;
+  hablando = false; pc = null; #resto = ""; #cola = 0; #cerrada = true; #golpe = 0; #turno = 0; #fila = Promise.resolve(); #suena = null; #falla = -1e9;
   constructor(alCambiar) {
     this.alCambiar = alCambiar; this.callada = false;
     const s = this.s = window.speechSynthesis;
@@ -66,9 +67,20 @@ export class Boca {
     const guardada = localStorage.getItem("jarvis.voz"), v = this.voces || [];
     return v.find((x) => x.voiceURI === guardada) || v.find((x) => /es[-_]ES/i.test(x.lang) && /(alvaro|álvaro)/i.test(x.name)) || v.find((x) => /es[-_]ES/i.test(x.lang) && /natural/i.test(x.name)) || v.find((x) => /es[-_]ES/i.test(x.lang)) || v[0];
   }
+  // Qué voz del PC toca, o null si toca una de este navegador. Lo que elijas en los ajustes manda siempre.
+  vozPc() {
+    const g = localStorage.getItem("jarvis.voz");
+    if (!this.pc) return null;
+    if (g?.startsWith(DEL_PC) && this.pc.voces.includes(g.slice(3))) return g.slice(3);
+    if (g && this.voces?.some((x) => x.voiceURI === g)) return null;
+    return this.pc.fija || !/natural/i.test(this.voz()?.name || "") ? this.pc.suya : null;
+  }
+  // Los navegadores no dejan sonar nada hasta que tocas la pantalla una vez.
+  despertar() { this.ctx ||= new AudioContext(); if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {}); return this.ctx; }
   // Las voces naturales vienen de internet y la primera vez tardan más de un segundo.
   // Se despiertan con un sonido mudo mientras tú todavía estás hablando.
   calentar() {
+    if (this.vozPc()) return void this.despertar();
     const v = this.voz();
     if (!v || v.localService || this.callada || this.hablando || performance.now() - (this.usada ?? -1e9) < 20000) return;
     this.usada = performance.now();
@@ -78,33 +90,68 @@ export class Boca {
   decir(trozo) {
     this.#cerrada = false; this.#resto += trozo;
     for (;;) {
-      const m = this.#resto.match(/^[\s\S]*?(?:[.!?…](?=\s)|\n|[,;:](?=\s)(?<=^[\s\S]{60,}))/);
+      // Las frases largas se parten en una coma. La primera, antes: es la que estás esperando.
+      const m = this.#resto.match(this.#cola || !this.vozPc() ? /^[\s\S]*?(?:[.!?…](?=\s)|\n|[,;:](?=\s)(?<=^[\s\S]{60,}))/ : /^[\s\S]*?(?:[.!?…](?=\s)|\n|[,;:](?=\s)(?<=^[\s\S]{30,}))/);
       if (!m) return;
       this.#resto = this.#resto.slice(m[0].length); this.#frase(m[0]);
     }
   }
   acabar() { this.#cerrada = true; const r = this.#resto; this.#resto = ""; this.#frase(r); this.#mirar(); }
-  #frase(texto, otra) {
+  #frase(texto) {
     const limpio = texto.replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "").trim();
-    if (!limpio || this.callada || !this.s) return;
+    if (!/[\p{L}\p{N}]/u.test(limpio) || this.callada) return;
+    const v = this.pedir && performance.now() - this.#falla > 60000 && this.vozPc();
+    v ? this.#delPc(limpio, v) : this.#delNavegador(limpio);
+  }
+  #empieza() { if (!this.hablando) { this.hablando = true; this.alCambiar(true); } }
+  // Las frases se piden todas a la vez y suenan en orden: mientras oyes una, la siguiente ya está hecha.
+  #delPc(texto, voz) {
+    const turno = this.#turno, ctx = this.despertar();
+    const audio = this.pedir({ texto, voz, ritmo: +(localStorage.getItem("jarvis.ritmo") || 1.12), prisa: this.#cola === 0 }).then((b) => ctx.decodeAudioData(b));
+    audio.catch(() => {}); this.#cola++;
+    this.#fila = this.#fila.then(async () => {
+      let b = null;
+      try { b = await audio; } catch { this.#falla = performance.now(); } // si el PC no puede, sigue la voz de este aparato
+      if (turno !== this.#turno) return;
+      if (b && ctx.state !== "running") { this.alBloqueo?.(); await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]); if (turno !== this.#turno) return; }
+      if (!b) this.#delNavegador(texto);
+      else if (ctx.state === "running") await new Promise((fin) => {
+        const n = ctx.createBufferSource();
+        if (!this.oye) { this.oye = ctx.createAnalyser(); this.oye.fftSize = 1024; this.onda = new Float32Array(1024); this.oye.connect(ctx.destination); }
+        n.buffer = b; n.connect(this.oye); n.onended = fin; this.#suena = n; n.start(); this.#empieza();
+      });
+      if (turno !== this.#turno) return;
+      this.#suena = null; this.#cola--; this.#mirar();
+    });
+  }
+  #delNavegador(limpio, otra) {
+    if (!this.s) return;
     const f = new SpeechSynthesisUtterance(limpio), v = otra || this.voz();
     if (v) f.voice = v;
     f.lang = v?.lang || "es-ES"; f.rate = +(localStorage.getItem("jarvis.ritmo") || 1.12);
     this.#cola++; this.usada = performance.now();
-    f.onstart = () => { if (!this.hablando) { this.hablando = true; this.alCambiar(true); } };
+    f.onstart = () => this.#empieza();
     f.onboundary = () => { this.#golpe = 1; };
     f.onend = () => { this.#cola--; this.#mirar(); };
     f.onerror = (e) => {
       if (e.error === "not-allowed") this.alBloqueo?.();
-      else if (!otra && v && !v.localService && this.reserva && /network|synthesis|unavailable/.test(e.error)) this.#frase(texto, this.reserva); // sin conexión, mejor un robot que el silencio
+      else if (!otra && v && !v.localService && this.reserva && /network|synthesis|unavailable/.test(e.error)) this.#delNavegador(limpio, this.reserva); // sin conexión, mejor un robot que el silencio
       f.onend();
     };
     this.s.speak(f);
   }
   #mirar() { if (this.#cerrada && this.#cola <= 0) { this.#cola = 0; const h = this.hablando; this.hablando = false; if (h) this.alCambiar(false); } }
-  callar() { this.#resto = ""; this.#cerrada = true; this.s?.cancel(); this.#cola = 0; this.#mirar(); }
-  // El navegador no deja oír su propia voz: el movimiento se calcula con cada palabra que dice.
-  nivel(t) { if (!this.hablando) return 0; this.#golpe *= .9; return Math.min(1, .28 + .3 * Math.abs(Math.sin(t * .011)) * Math.abs(Math.sin(t * .0043 + 1)) + .4 * this.#golpe); }
+  callar() {
+    this.#resto = ""; this.#cerrada = true; this.#turno++; this.#fila = Promise.resolve();
+    try { this.#suena?.stop(); } catch { /* ya había acabado */ }
+    this.#suena = null; this.s?.cancel(); this.#cola = 0; this.#mirar();
+  }
+  // La boca se mueve con el sonido de verdad si la voz es del PC. El navegador no deja oír la suya: ahí se calcula con cada palabra.
+  nivel(t) {
+    if (!this.hablando) return 0;
+    if (this.#suena) { this.oye.getFloatTimeDomainData(this.onda); let s = 0; for (const x of this.onda) s += x * x; return Math.min(1, .1 + Math.sqrt(s / this.onda.length) * 6); }
+    this.#golpe *= .9; return Math.min(1, .28 + .3 * Math.abs(Math.sin(t * .011)) * Math.abs(Math.sin(t * .0043 + 1)) + .4 * this.#golpe);
+  }
 }
 
 // Dos notas para llamar, hechas aquí mismo.
