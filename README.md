@@ -52,7 +52,7 @@ Está hecho para Windows. Hace falta [Claude Code](https://code.claude.com/docs)
 
 1. Doble clic en `Preparar Jarvis.cmd`, solo la primera vez. Mira qué falta y pregunta antes de descargar nada.
 2. Doble clic en `Encender Jarvis.cmd`. La ventana negra es el cerebro: si la cierras, se apaga.
-3. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes → conectar el móvil. **Esta parte todavía no se ha probado con un móvil de verdad.**
+3. Para el móvil: Tailscale en el PC y en el móvil con la misma cuenta, doble clic en `Conectar movil.cmd` y, en la app del PC, ajustes (la rueda de arriba a la izquierda) → conectar el móvil. Si usas otra VPN en el PC, apágala: puede cortarle el paso a Tailscale. **Esta parte todavía no se ha probado con un móvil de verdad.**
 
 Con una tarjeta gráfica NVIDIA entiende la voz al momento. Sin ella también funciona, pero tarda unos dos segundos más.
 
