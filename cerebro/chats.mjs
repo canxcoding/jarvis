@@ -1,4 +1,4 @@
-// Tus chats de Claude Code también trabajan en la oficina. Cada puesto puede tener el suyo (config.chats: { "editor": "Claudio editor" }).
+// Tus chats de Claude Code también trabajan en la oficina. Cada puesto puede tener el suyo (config.chats: { "editor": "mi chat de edición" }).
 // Solo se mira cuándo se tocó por última vez el archivo del chat y cómo se llama. Lo que hablas dentro no se lee.
 import fs from "node:fs";
 import os from "node:os";

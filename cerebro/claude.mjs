@@ -65,6 +65,7 @@ export function abrirEnApp(sesion, carpeta) { spawn(CLAUDE, ["--desktop", "--res
 
 // Un Claude para una sola pregunta. No tiene herramientas (como mucho, buscar en internet): solo puede contestar,
 // y siempre con la forma que se le pide (`esquema`). Así, aunque el título de un vídeo traiga una orden escondida, no puede hacer nada con ella.
+export const gasto = { alGastar: null }; // quien quiera saber cuánto se lee y se escribe, pone aquí su función
 let pensando = 0; const cola = [];
 export async function pensar({ sistema, texto, imagenes = [], esquema, busca = false, esfuerzo = "medium", modelo = config.modeloEquipo, espera = 300000, corta }) {
   if (corta?.aborted) throw new Error("Cancelado");
@@ -78,6 +79,7 @@ export async function pensar({ sistema, texto, imagenes = [], esquema, busca = f
       corta?.addEventListener("abort", () => acaba(mal, new Error("Cancelado")), { once: true });
       c = encender(["--model", modelo, "--effort", esfuerzo, "--strict-mcp-config", "--tools", busca ? "WebSearch" : "", ...(busca ? ["--allowedTools", "WebSearch"] : []), "--json-schema", JSON.stringify(esquema), "--system-prompt", sistema], (e) => {
         if (e.type !== "result") return;
+        gasto.alGastar?.(e.usage || {}, modelo);
         e.structured_output ? acaba(bien, e.structured_output) : acaba(mal, new Error(String(e.result || "Claude no ha contestado con la ficha").slice(0, 200)));
       }, (codigo, quejas) => acaba(mal, new Error(quejas || `Claude se ha cerrado (${codigo})`)));
       c.decir(texto, imagenes);

@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import { config, leer, guardar } from "./claude.mjs";
 import { libreta } from "./libreta.mjs";
+import * as estudio from "./estudio.mjs";
 
 export const llano = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const SITIOS = { // [la portada, cómo se busca ahí]
@@ -25,7 +26,7 @@ const deNotion = (u) => { try { const h = new URL(u); return h.protocol === "htt
 
 export const paraAbrir = () => `
 [[PAGINA: sitio | qué | dónde]]
-- PAGINA: cuando te pida abrir o ver algo que está fuera de Jarvis. Sitios que puedes abrir: notion (en «qué», el nombre de la página; vacío abre la portada), ${Object.keys(SITIOS).join(", ")} (en «qué», lo que hay que buscar; vacío abre la portada), informe (uno que ya está hecho; en «qué», su título, o vacío para el último)${Object.keys(suyos).length ? `, y los suyos: ${Object.keys(suyos).join(", ")}` : ""}. En «dónde» pon pc, movil o imprimir solo si lo dice: movil también sirve para «mándamelo al móvil»; si no, déjalo vacío y se abre donde te está hablando. Ejemplo: [[PAGINA: notion | ${libreta?.nombre || "Apuntes de Historia"} |]]
+- PAGINA: cuando te pida abrir o ver algo que está fuera de Jarvis. Sitios que puedes abrir: notion (en «qué», el nombre de la página; vacío abre la portada), ${Object.keys(SITIOS).join(", ")} (en «qué», lo que hay que buscar; vacío abre la portada), informe (uno que ya está hecho; en «qué», su título, o vacío para el último)${estudio.hay ? ", montaje (su estudio de edición de vídeo, con Robin, Zoro, Basquiat, Kanye, Pharrell, Quentin y Tony Stark)" : ""}${Object.keys(suyos).length ? `, y los suyos: ${Object.keys(suyos).join(", ")}` : ""}. En «dónde» pon pc, movil o imprimir solo si lo dice: movil también sirve para «mándamelo al móvil»; si no, déjalo vacío y se abre donde te está hablando. Ejemplo: [[PAGINA: notion | ${libreta?.nombre || "Apuntes de Historia"} |]]
 - ABRE es solo para las pantallas de Jarvis. Todo lo demás es PAGINA. Sin una de las dos no se abre nada: no digas que lo abres si no la escribes. Si te pide abrir algo que no está en ninguna lista (un programa, un juego), dile que eso no puedes.`;
 
 // En este PC se abre con el navegador de siempre. La dirección va aparte, sin pasar por ninguna consola.
@@ -49,6 +50,7 @@ export function abrirPagina(valor, { encargos, para, entregar, decir, informe })
   const [sitio, que = "", donde = ""] = valor.split("|").map((x) => x.trim()), s = llano(sitio), clave = OTROS[s] || s;
   const suyo = Object.entries(suyos).find(([n]) => [llano(sitio), llano(que)].includes(llano(n)));
   if (suyo && /^https:\/\//.test(suyo[1])) return entregar({ nombre: suyo[0], url: suyo[1] }, donde);
+  if (estudio.hay && /^(el )?(estudio( de)?( montaje| edicion)?|montaje)$/.test(s)) return estudio.abrir();
   if (clave === "informe") { const i = informe(que); return i ? entregar(i, donde) : decir("No encuentro ese informe."); }
   if (SITIOS[clave]) { const [portada, busca] = SITIOS[clave]; return entregar({ nombre: que && busca ? `${que}, en ${clave}` : clave, url: que && busca ? busca + encodeURIComponent(que.slice(0, 200)) : portada }, donde); }
   if (clave !== "notion") return decir(`No sé abrir ${sitio}.`);

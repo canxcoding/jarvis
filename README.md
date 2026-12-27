@@ -10,20 +10,22 @@ Un asistente de voz propio con una oficina dentro: un equipo de agentes que ayud
 
 ## Quién trabaja en la oficina
 
-| Puesto | Qué hace |
-|---|---|
-| **Jarvis** | Habla contigo, sabe tu día y el tiempo, te recuerda cosas y reparte el trabajo |
-| **Responsable de contenido** | Cada mañana propone tres ideas para grabar y dice de dónde salen |
-| **Claudio editor** | Hace el primer corte: quita errores, silencios y tomas repetidas. Le dices los cambios con tus palabras, coloca planos recurso, exporta y monta el proyecto en DaVinci Resolve |
-| **Claudio referencias** | Mira fotograma a fotograma un vídeo que te gusta y explica cómo se hace cada efecto |
-| **Claudio miniaturas** | Saca los mejores fotogramas de tu vídeo y propone la miniatura |
-| **Radar temas** y **Radar canales** | Buscan en YouTube los vídeos que se salen de lo normal en tus temas y en los canales que sigues |
-| **Analítica** | Estudia cuatro de esos vídeos y apunta por qué funcionan |
-| **Revisión 7 días** | Una semana después de publicar, mira cómo ha ido tu vídeo comparado con los tuyos |
-| **Lanzamientos** | Le dices qué vas a sacar y qué día, y te dice qué toca hoy. También le puedes preguntar dudas |
-| **Copias** | Enchufas la cámara, copia los clips nuevos y comprueba que están enteros. De la tarjeta no borra nada |
-| **Taller** y **Limpieza** | Comprueban que todo funciona y quitan los archivos de trabajo |
-| **Alex** | En recepción, te enseña lo que hay que revisar y lo que no ha salido |
+| Quién | Puesto | Qué hace |
+|---|---|---|
+| **Jarvis** | habla contigo | Sabe tu día y el tiempo, te recuerda cosas y reparte el trabajo |
+| **Luffy** | ideas | Cada mañana propone tres ideas para grabar y dice de dónde salen. El rumbo lo pones tú |
+| **Zoro** | primer corte | Quita errores, silencios y tomas repetidas. Le dices los cambios con tus palabras, coloca planos recurso, exporta y monta el proyecto en DaVinci Resolve |
+| **Quentin** | referencias | Mira fotograma a fotograma un vídeo que te gusta y explica cómo se hace cada efecto |
+| **Basquiat** | miniaturas | Saca los mejores fotogramas de tu vídeo y propone la miniatura |
+| **Nami** y **Usopp** | radares | Buscan en YouTube los vídeos que se salen de lo normal, ella en tus temas y él en los canales que sigues |
+| **Robin** | estudios | Estudia cuatro de esos vídeos y apunta por qué funcionan |
+| **Chopper** | revisión a 7 días | Una semana después de publicar, mira cómo ha ido tu vídeo comparado con los tuyos |
+| **Virgil Abloh** | lanzamientos | Le dices qué vas a sacar y qué día, y te dice qué toca hoy. También le puedes preguntar dudas |
+| **Franky** | copias de la cámara | Enchufas la cámara, copia los clips nuevos y comprueba que están enteros. De la tarjeta no borra nada |
+| **Tony Stark** y **Sanji** | taller y limpieza | Comprueban que todo funciona y quitan los archivos de trabajo |
+| **Pepper Potts** | recepción | Te enseña lo que hay que revisar y lo que no ha salido |
+
+Cada puesto lo lleva un personaje o un artista que pega con lo que hace. Es un homenaje: los dibujos son propios, hechos con código, y los personajes son de sus autores. Este proyecto no tiene relación con ellos ni con sus dueños. ¿Prefieres otros nombres? En `datos/config.json`: `"equipo": { "editor": { "nombre": "Ana" } }`.
 
 La primera vez sale un tutorial de doce pasos que enseña la oficina y deja puestos tus temas, tus canales y tu ciudad. El trabajo de cada mañana viene apagado: lo enciendes tú, porque gasta de tu plan de Claude.
 
@@ -88,7 +90,7 @@ De fábrica, el equipo tiene un criterio general. Si tienes apuntes, tu estilo e
 
 - Los puestos que leen notas son `contenido`, `analitica`, `editor`, `referencias`, `miniaturas`, `revision` y `lanzamientos`. Con `jarvis` eliges las que lee quien habla contigo, para que sepa quién eres desde el primer día.
 - Con `#` se coge solo ese apartado. Cuanto menos lee cada uno, menos gasta de tu plan.
-- Se leen en el momento: si cambias una nota, el siguiente trabajo ya la usa. Si la mueves de sitio, Taller te avisa.
+- Se leen en el momento: si cambias una nota, el siguiente trabajo ya la usa. Si la mueves de sitio, el taller te avisa.
 - Las notas no se copian a esta carpeta ni se suben a GitHub, pero sí le llegan a Claude, que es quien trabaja con ellas. Si son de un curso que has pagado, no las publiques: lo que se comparte aquí es el hueco, no lo que hay dentro.
 
 ### Que se acuerde de ti

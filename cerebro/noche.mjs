@@ -1,5 +1,5 @@
 // La noche: lo que hace el equipo mientras duermes. A la hora que digas (o en cuanto se encienda el PC, si estaba apagado)
-// pasan los radares, se estudian cuatro vídeos, salen tres ideas y se prepara tu día. Al final, Alex compara lo que
+// pasan los radares, se estudian cuatro vídeos, salen tres ideas y se prepara tu día. Al final, recepción compara lo que
 // tenía que pasar con lo que ha pasado: si falta algo, te lo dice.
 import { leer, guardar } from "./claude.mjs";
 import * as radar from "./radar.mjs";
@@ -71,7 +71,7 @@ export async function vuelta({ equipo, anotar, agenda, taller }) {
   }
   return true;
 }
-// Alex deja en el mostrador lo que no salió. Se quita solo cuando la noche siguiente sale bien.
+// Recepción deja en el mostrador lo que no salió. Se quita solo cuando la noche siguiente sale bien.
 export function alex(equipo) {
   for (const p of equipo.problemas) if (p.clave.startsWith("noche-")) equipo.problema(p.clave);
   for (const [i, f] of (n.parte?.falta || []).entries()) equipo.problema(`noche-${i}`, f.quien, f.que);

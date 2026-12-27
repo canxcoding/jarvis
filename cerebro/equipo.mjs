@@ -3,23 +3,28 @@
 import { config, leer, guardar } from "./claude.mjs";
 
 export const SALAS = { direccion: "dirección", contenido: "creación de contenido", radares: "radares", analisis: "análisis y marketing", software: "software y sistemas", recepcion: "recepción" };
+// Cada puesto lo lleva un personaje que pega con lo que hace. Se cambian en datos/config.json: "equipo": { "editor": { "nombre": "…" } }
 export const AGENTES = {
-  jarvis: { nombre: "Jarvis", sala: "direccion", oficio: "Habla contigo, lleva tu día y reparte el trabajo." },
-  contenido: { nombre: "Responsable de contenido", sala: "direccion", oficio: "Cada mañana te propone tres ideas con lo que han visto los demás." },
-  editor: { nombre: "Claudio editor", sala: "contenido", oficio: "Hace el primer corte, coloca los planos recurso y lo lleva a DaVinci." },
-  referencias: { nombre: "Claudio referencias", sala: "contenido", oficio: "Mira fotograma a fotograma lo que te gusta y apunta cómo se hace." },
-  miniaturas: { nombre: "Claudio miniaturas", sala: "contenido", oficio: "Saca los mejores fotogramas de tu vídeo y propone la miniatura." },
-  temas: { nombre: "Radar temas", sala: "radares", oficio: "Cada mañana busca vídeos de tus temas que se salen de lo normal." },
-  canales: { nombre: "Radar canales", sala: "radares", oficio: "Vigila los canales que tienes de referencia." },
-  analitica: { nombre: "Analítica", sala: "analisis", oficio: "Estudia cada mañana cuatro de esos vídeos para aprender de ellos." },
-  revision: { nombre: "Revisión 7 días", sala: "analisis", oficio: "Una semana después de publicar, mira cómo ha ido tu vídeo." },
-  lanzamientos: { nombre: "Lanzamientos", sala: "analisis", oficio: "Sabe qué vas a sacar y qué día, y te dice qué toca hoy." },
-  copias: { nombre: "Copias", sala: "software", oficio: "Enchufas la cámara y guarda los clips nuevos, comprobados." },
-  taller: { nombre: "Taller", sala: "software", oficio: "Comprueba que todas las piezas funcionan." },
-  limpieza: { nombre: "Limpieza", sala: "software", oficio: "Quita los archivos de trabajo que ya no hacen falta." },
-  alex: { nombre: "Alex", sala: "recepcion", oficio: "Te enseña lo que hay que revisar y te avisa si algo falla." },
+  jarvis: { nombre: "Jarvis", sala: "direccion", puesto: "habla contigo", oficio: "Habla contigo, lleva tu día y reparte el trabajo." },
+  contenido: { nombre: "Luffy", sala: "direccion", puesto: "ideas", oficio: "Cada mañana te propone tres ideas con lo que han visto los demás. El rumbo lo pones tú." },
+  editor: { nombre: "Zoro", sala: "contenido", puesto: "primer corte", oficio: "Corta: hace el primer corte, coloca los planos recurso y lo lleva a DaVinci." },
+  referencias: { nombre: "Quentin", sala: "contenido", puesto: "referencias", oficio: "Mira fotograma a fotograma lo que te gusta y apunta cómo se hace." },
+  miniaturas: { nombre: "Basquiat", sala: "contenido", puesto: "miniaturas", oficio: "Saca los mejores fotogramas de tu vídeo y propone la miniatura." },
+  temas: { nombre: "Nami", sala: "radares", puesto: "radar de temas", oficio: "Cada mañana busca vídeos de tus temas que se salen de lo normal." },
+  canales: { nombre: "Usopp", sala: "radares", puesto: "radar de canales", oficio: "Vigila los canales que tienes de referencia." },
+  analitica: { nombre: "Robin", sala: "analisis", puesto: "estudios", oficio: "Estudia cada mañana cuatro de esos vídeos para aprender de ellos." },
+  revision: { nombre: "Chopper", sala: "analisis", puesto: "revisión a 7 días", oficio: "Una semana después de publicar, mira cómo ha ido tu vídeo." },
+  lanzamientos: { nombre: "Virgil Abloh", sala: "analisis", puesto: "lanzamientos", oficio: "Sabe qué vas a sacar y qué día, y te dice qué toca hoy." },
+  copias: { nombre: "Franky", sala: "software", puesto: "copias de la cámara", oficio: "Enchufas la cámara y guarda los clips nuevos, comprobados." },
+  taller: { nombre: "Tony Stark", sala: "software", puesto: "taller", oficio: "Comprueba que todas las piezas funcionan." },
+  limpieza: { nombre: "Sanji", sala: "software", puesto: "limpieza", oficio: "Quita los archivos de trabajo que ya no hacen falta." },
+  alex: { nombre: "Pepper Potts", sala: "recepcion", puesto: "recepción", oficio: "Te enseña lo que hay que revisar y te avisa si algo falla." },
 };
 for (const [id, cambios] of Object.entries(config.equipo || {})) if (AGENTES[id]) Object.assign(AGENTES[id], cambios);
+
+// Para pedirle algo a alguien por su nombre: «dile a Zoro que…» es para el puesto de editor
+export const llano = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+export const puestoDe = (x) => { const n = llano(x); return Object.keys(AGENTES).find((id) => llano(AGENTES[id].nombre) === n || llano(AGENTES[id].nombre).split(" ")[0] === n) || n; };
 
 const ABIERTAS = ["en cola", "trabajando"];
 
@@ -84,7 +89,7 @@ export class Equipo {
     return true;
   }
 
-  // Alex compara lo que tenía que pasar con lo que ha pasado. Cada problema tiene un nombre: si se arregla, se quita.
+  // Recepción compara lo que tenía que pasar con lo que ha pasado. Cada problema tiene un nombre: si se arregla, se quita.
   problema(clave, agente, que, arreglo) {
     if (!que) { if (this.#problemas.delete(clave)) this.avisar(); return; }
     const antes = this.#problemas.get(clave);

@@ -68,13 +68,58 @@ const FRENTE = ["...hhhhhh...", "..hhhhhhhh..", ".hhhhhhhhhH.", ".hhhsssshhH.", 
 const ESPALDA = ["...hhhhhh...", "..hhhhhhhh..", ".hhhhhhhhhH.", ".hhhhhhhhHH.", ".hhhhhhhhHH.", ".hhhhhhhhHH.", ".hhhhhhhHHH.", "..hhhhhhHH..", "..hhhhhHHH..", "...hhhHHH...", "....sSSS....", "..ccccccCC..", ".ccccccccCC.", ".ccccccccCC.", ".cCccccccCC.", ".cCccccccCC.", "..CccccccC..", "...pppppP...", "...pppPPP...", "...pp..PP...", "...pp..PP...", "...zz..ZZ..."];
 const ROBOT = [".kkkkkkkkkk.", "kjjjjjjjjjjK", "kjjjjjjjjjjK", "kjjejjjjejjK", "kjjejjjjejjK", "kjjjjjjjjjjK", "kjjjojjojjjK", "kjjjjoojjjjK", ".KKKKKKKKKK.", "....sSSS...."];
 const GENTE = {
-  jarvis: { c: "#e9edf8", p: "#26324f", robot: true }, contenido: { h: "#2c1c16", s: "#c98f69", c: "#c94f55", p: "#262d42", pelo: "largo" },
-  editor: { h: "#16171d", s: "#e2ab84", c: "#2e5cff", p: "#1d2233", pelo: "cascos" }, referencias: { h: "#8d5a2b", s: "#f0c39d", c: "#e9b64c", p: "#33425f" }, miniaturas: { h: "#d9a441", s: "#f3cba9", c: "#8a5bd6", p: "#262d42", pelo: "mono" },
-  temas: { h: "#101116", s: "#8c5a3c", c: "#3fae74", p: "#2a3147" }, canales: { h: "#5a2f1c", s: "#efbd97", c: "#cfd8e8", p: "#2c4a3b", pelo: "gorra", g: "#2f8f63" },
-  analitica: { h: "#23160f", s: "#b97c56", c: "#e08a3c", p: "#2a3147", pelo: "rizos" }, revision: { h: "#a9adb8", s: "#edbf9d", c: "#6f7d9c", p: "#1f2536" },
-  lanzamientos: { h: "#3b1f16", s: "#e6b08c", c: "#ff8f73", p: "#232b42", pelo: "largo" },
-  copias: { h: "#1b1411", s: "#d99f78", c: "#4a90c9", p: "#232b42", pelo: "gorra", g: "#e8ecf5" }, taller: { h: "#6e3a1d", s: "#f0c4a1", c: "#d9653b", p: "#34507a" }, limpieza: { h: "#14151a", s: "#a86c49", c: "#59c2c9", p: "#25304a", pelo: "mono" },
-  alex: { h: "#4a2a18", s: "#f1c6a4", c: "#f4f6fb", p: "#1f2a48", pelo: "cascos", corbata: "#2e5cff" },
+  jarvis: { c: "#e9edf8", p: "#26324f", robot: true }, contenido: { h: "#17181d", s: "#eab88f", c: "#d8362f", p: "#3a68cc" },
+  editor: { h: "#3fa860", s: "#dca27a", c: "#eef1f6", p: "#23262f" }, referencias: { h: "#17130f", s: "#f0cdb0", c: "#1b1d25", p: "#14161c", corbata: "#07080b" }, miniaturas: { h: "#14110f", s: "#7d4c33", c: "#2f3a5c", p: "#272f49", corbata: "#a5262a" },
+  temas: { h: "#f08a2c", s: "#f6cda8", c: "#f4f6fb", p: "#2f5fa8", pelo: "largo" }, canales: { h: "#17120f", s: "#a9724a", c: "#8a6538", p: "#6e4f2b", pelo: "rizos" },
+  analitica: { h: "#15161f", s: "#e8bd98", c: "#7a45b5", p: "#2a2140", pelo: "largo" }, revision: { h: "#a9713f", s: "#c58d57", c: "#a9713f", p: "#8c2f3c" },
+  lanzamientos: { h: "#100e0d", s: "#6f432c", c: "#22252f", p: "#4b6c96" },
+  copias: { h: "#37b5e6", s: "#e8b48a", c: "#e0452f", p: "#1a1d26" }, taller: { h: "#2a1b14", s: "#e6b48e", c: "#9c2226", p: "#2a2c36" }, limpieza: { h: "#f0c644", s: "#f3cba9", c: "#14161c", p: "#14161c", corbata: "#07080b" },
+  alex: { h: "#d9743a", s: "#f5cfb0", c: "#f4f6fb", p: "#1f2a48", pelo: "largo cascos" },
+};
+// Lo que hace que cada uno sea quien es, encima del cuerpo de todos. fila(de, a, alto, color) pinta una línea; y, un punto suelto. En "detras" está de espaldas, trabajando.
+const RASGOS = {
+  contenido({ fila, y, piel, detras }) { // sombrero de paja, chaleco abierto y pantalón corto
+    const paja = "#ecc55a", hondo = "#c0963a"; fila(4, 7, -3, paja); fila(3, 8, -2, paja); fila(2, 9, -1, paja); fila(2, 9, 0, "#c22f2a"); fila(-1, 12, 1, paja); fila(0, 11, 2, hondo);
+    if (!detras) { for (let j = 11; j < 15; j++) fila(5, 6, j, piel); y(3, 8, "#a8483a"); y(4, 8, "#a8483a"); } fila(3, 8, 16, "#f0c43c");
+    for (const j of [19, 20]) for (const i of [3, 4, 7, 8]) y(i, j, piel, 0);
+  },
+  editor({ fila, y, piel, detras }) { // pelo verde, faja, tres pendientes, la cicatriz del ojo y las espadas
+    for (const [i, j] of [[3, -1], [5, -1], [7, -1], [1, 1], [10, 1]]) y(i, j, "#4fc274"); for (const j of [14, 15, 16]) fila(3, 8, j, j === 15 ? "#2c7a44" : "#358f51");
+    if (!detras) { fila(8, 8, 5, piel); fila(8, 8, 6, "#5b2a22"); for (const j of [4, 7]) y(8, j, "#8d4436"); } for (const j of [6, 7, 8]) y(1, j, "#f3cf52");
+    ["#f3f5fb", "#b3262a", "#20222b"].forEach((c, k) => { for (let i = 0; i < 7; i++) y(9 + i, 13 + k + (i >> 1), i < 2 ? "#e2c054" : c); });
+  },
+  referencias({ y, detras }) { if (!detras) { for (const j of [11, 12, 13]) { y(4, j, "#f3f5fb"); y(7, j, "#d3d8e4"); } y(4, 14, "#d3d8e4"); y(4, 4, "#17130f"); y(8, 4, "#17130f"); } }, // traje negro, camisa blanca, corbata fina
+  miniaturas({ fila, y, detras }) { // rastas de punta, corona y pintura en el traje
+    for (const [i, h] of [[0, 1], [2, 3], [4, 2], [7, 2], [9, 3], [11, 1]]) for (let k = 0; k <= h; k++) y(i, 1 - k, "#14110f"); y(-1, 3, "#14110f"); y(12, 3, "#14110f");
+    for (const i of [3, 5, 6, 8]) y(i, -5, "#ffd23c"); for (const i of [3, 4, 5, 6, 7, 8]) y(i, -4, "#ffd23c"); fila(3, 8, -3, "#e0ae22");
+    for (const [i, j, c] of [[2, 13, "#ffd23c"], [8, 15, "#e5484d"], [9, 12, "#6ea8ff"], [3, 16, "#f3f5fb"]]) y(i, j, c); if (!detras) { y(4, 11, "#f3f5fb"); y(7, 11, "#f3f5fb"); }
+  },
+  temas({ fila, y }) { fila(3, 8, 12, "#2f74c9"); fila(3, 8, 14, "#2f74c9"); fila(3, 8, 16, "#2f74c9"); y(1, 13, "#2f74c9"); }, // pelo naranja, rayas y el tatuaje del brazo
+  canales({ fila, y, piel, detras }) { // pañuelo, gafas de tirador y la nariz
+    fila(2, 9, 0, "#d9cf9a"); fila(1, 10, 1, "#c7bb7e"); fila(1, 10, 2, "#c7bb7e"); fila(-1, 0, 4, "#17120f"); fila(11, 12, 4, "#17120f"); fila(-1, 0, 6, "#17120f"); fila(11, 12, 6, "#17120f");
+    if (!detras) { for (const i of [3, 7]) { y(i, 1, "#7fd0e8"); y(i + 1, 1, "#4a90b0"); } fila(5, 13, 7, piel); fila(6, 13, 8, "#7d4f30"); for (let j = 11; j < 15; j++) y(j - 7, j, "#e2c054"); }
+  },
+  analitica({ fila, y, detras }) { if (!detras) { fila(2, 9, 3, "#15161f"); y(2, 4, "#15161f"); y(9, 4, "#15161f"); fila(4, 7, 11, "#e8bd98"); } fila(2, 9, 0, "#f0a35a"); fila(3, 4, 1, "#7a3d18"); fila(7, 8, 1, "#7a3d18"); }, // flequillo y las gafas subidas
+  revision({ fila, y, detras }) { // el médico: gorro rosa con la cruz, cuernos y nariz azul
+    for (const [i, j] of [[-1, -1], [-2, -2], [-2, -4], [-3, -3], [0, 0], [-1, -3], [12, -1], [13, -2], [13, -4], [14, -3], [11, 0], [12, -3]]) y(i, j, "#7a4a28");
+    fila(3, 8, -3, "#f27aa6"); for (const j of [-2, -1, 0, 1]) fila(2, 9, j, "#f27aa6"); fila(0, 11, 2, "#d85b8a"); for (const [i, j] of [[4, -2], [7, -2], [5, -1], [6, -1], [5, 0], [6, 0], [4, 1], [7, 1]]) y(i, j, "#ffffff");
+    fila(-1, 0, 5, "#a9713f"); fila(11, 12, 5, "#8a5a30"); if (!detras) { fila(5, 6, 7, "#2f66d0"); fila(4, 7, 9, "#e6c39a"); }
+  },
+  lanzamientos({ fila, y, detras }) { // barba corta, sudadera con las flechas y la brida naranja
+    if (!detras) { for (const [i, j] of [[2, 7], [2, 8], [3, 9], [4, 9], [7, 9], [8, 9], [9, 7], [8, 8]]) y(i, j, "#1d1512"); }
+    for (const [i, j] of [[4, 12], [7, 12], [5, 13], [6, 13], [4, 14], [7, 14]]) y(i, j, "#f6f8ff"); y(10, 15, "#ff6a1f"); y(11, 16, "#ff6a1f"); y(11, 17, "#ff6a1f"); fila(3, 8, 16, "#ffd23c");
+  },
+  copias({ fila, y, piel, detras }) { // tupé azul, gafas negras, camisa de flores y los brazos enormes
+    fila(4, 9, -1, "#37b5e6"); fila(5, 10, -2, "#37b5e6"); fila(6, 11, -3, "#59caf2"); fila(8, 11, -4, "#59caf2"); if (!detras) { fila(2, 9, 5, "#0b0d13"); fila(3, 4, 6, "#0b0d13"); fila(7, 8, 6, "#0b0d13"); fila(5, 6, 11, piel); fila(5, 6, 12, piel); }
+    for (const [i, j] of [[3, 12], [8, 13], [4, 15], [7, 15], [2, 14]]) y(i, j, "#ffd76a"); for (const j of [13, 14, 15]) { fila(-1, 1, j, "#3f73c8"); fila(10, 12, j, "#335fa8"); } y(0, 14, "#f6f8ff"); y(11, 14, "#f6f8ff");
+    for (const j of [18, 19, 20]) for (const i of [3, 4, 7, 8]) y(i, j, piel, 0);
+  },
+  taller({ fila, y, detras }) { // perilla, la armadura en los hombros y el reactor
+    if (!detras) { y(4, 8, "#2a1b14"); y(7, 8, "#2a1b14"); fila(5, 6, 9, "#2a1b14"); fila(4, 7, 7, "#3a261c"); fila(4, 7, 12, "#4fb9dc"); fila(4, 7, 15, "#4fb9dc"); fila(3, 8, 13, "#4fb9dc"); fila(3, 8, 14, "#4fb9dc"); fila(4, 7, 13, "#dffaff"); fila(4, 7, 14, "#dffaff"); }
+    for (const i of [1, 2, 9, 10]) y(i, 12, "#e2b23c"); fila(3, 8, 16, "#e2b23c"); y(1, 16, "#e2b23c"); y(10, 16, "#e2b23c");
+  },
+  limpieza({ fila, y, detras }) { if (!detras) { fila(6, 9, 3, "#f0c644"); for (const j of [4, 5, 6]) fila(7, 10, j, "#f0c644"); y(9, 7, "#d6a92f"); y(3, 4, "#6b4d12"); y(4, 4, "#6b4d12"); y(5, 8, "#6b4d12"); y(4, 11, "#5b8fe0"); y(7, 11, "#5b8fe0"); y(4, 12, "#5b8fe0"); y(7, 12, "#5b8fe0"); } }, // el flequillo que tapa un ojo
+  alex({ y }) { for (const [i, j] of [[4, 11], [7, 11], [5, 12], [6, 12], [5, 11], [6, 11]]) y(i, j, "#22283a"); }, // melena pelirroja, traje blanco
 };
 function persona(id, x, y, { estado, t, n }) {
   const g = GENTE[id] || GENTE.referencias, [sx, sy] = punto(x, y), de = estado === "trabaja" && id !== "alex", dibujo = de ? ESPALDA : FRENTE;
@@ -84,19 +129,20 @@ function persona(id, x, y, { estado, t, n }) {
   const pon = (i, j, c) => px(X0 + i, Y0 + j, c);
   dibujo.forEach((fila, j) => { const cabeza = j < 11, dy = cabeza || j < 17 ? respira : 0; if (g.robot && cabeza) return; [...fila].forEach((k, i) => { if (k === ".") return; if (k === "e" && cierra) return pon(i, j + dy, j === 6 ? C.e : C.s); pon(i, j + dy, C[k]); }); });
   if (g.robot) ROBOT.forEach((fila, j) => [...fila].forEach((k, i) => { if (k === ".") return; if (de && "eo".includes(k)) k = "j"; pon(i, j + 1 + respira, k === "e" ? (cierra && j === 3 ? C.j : C.o) : C[k]); }));
-  const r = respira;
-  if (g.pelo === "largo") for (let j = 9; j < 14; j++) { pon(1, j + r, C.h); pon(2, j + r, C.h); pon(9, j + r, C.H); pon(10, j + r, C.H); if (de) for (let i = 3; i < 9; i++) if (j < 13) pon(i, j + r, C.h); }
-  if (g.pelo === "mono") for (let j = 0; j < 3; j++) for (let i = 4; i < 8; i++) pon(i, j - 2 + r, i > 6 ? C.H : C.h);
-  if (g.pelo === "rizos") for (const [i, j] of [[0, 2], [0, 3], [0, 5], [11, 2], [11, 4], [11, 5], [2, 0], [9, 0], [4, -1], [6, -1], [8, -1]]) pon(i, j + r, C.h);
-  if (g.pelo === "gorra") { for (let j = 0; j < 3; j++) for (let i = 1; i < 11; i++) if (FRENTE[j][i] !== ".") pon(i, j + r, tono(g.g, i > 8 ? .75 : 1)); if (!de) for (let i = 1; i < 11; i++) pon(i, 3 + r, tono(g.g, .62)); }
-  if (g.pelo === "cascos") { for (let i = 2; i < 10; i++) pon(i, r - (i > 3 && i < 8 ? 1 : 0), tono("#dfe5f5")); for (const i of [0, 1, 10, 11]) for (let j = 5; j < 8; j++) pon(i, j + r, tono(i < 2 ? "#dfe5f5" : "#a7b1cc")); if (!de && id === "alex") for (let i = 2; i < 5; i++) pon(i, 9 + r, tono("#dfe5f5")); }
+  const r = respira, pelo = g.pelo || "";
+  if (pelo.includes("largo")) for (let j = 9; j < 14; j++) { pon(1, j + r, C.h); pon(2, j + r, C.h); pon(9, j + r, C.H); pon(10, j + r, C.H); if (de) for (let i = 3; i < 9; i++) if (j < 13) pon(i, j + r, C.h); }
+  if (pelo.includes("mono")) for (let j = 0; j < 3; j++) for (let i = 4; i < 8; i++) pon(i, j - 2 + r, i > 6 ? C.H : C.h);
+  if (pelo.includes("rizos")) for (const [i, j] of [[0, 2], [0, 3], [0, 5], [11, 2], [11, 4], [11, 5], [2, 0], [9, 0], [4, -1], [6, -1], [8, -1]]) pon(i, j + r, C.h);
+  if (pelo.includes("gorra")) { for (let j = 0; j < 3; j++) for (let i = 1; i < 11; i++) if (FRENTE[j][i] !== ".") pon(i, j + r, tono(g.g, i > 8 ? .75 : 1)); if (!de) for (let i = 1; i < 11; i++) pon(i, 3 + r, tono(g.g, .62)); }
+  if (pelo.includes("cascos")) { for (let i = 2; i < 10; i++) pon(i, r - (i > 3 && i < 8 ? 1 : 0), tono("#dfe5f5")); for (const i of [0, 1, 10, 11]) for (let j = 5; j < 8; j++) pon(i, j + r, tono(i < 2 ? "#dfe5f5" : "#a7b1cc")); if (!de && id === "alex") for (let i = 2; i < 5; i++) pon(i, 9 + r, tono("#dfe5f5")); }
   if (g.corbata && !de) for (let j = 11; j < 16; j++) { pon(5, j + r, tono(g.corbata)); if (j !== 12) pon(6, j + r, tono(g.corbata, .8)); }
+  RASGOS[id]?.({ detras: de, piel: g.s, y: (i, j, c, dy = j < 17 ? r : 0) => pon(i, j + dy, tono(c)), fila: (i, z, j, c) => { for (; i <= z; i++) pon(i, j + r, tono(c)); } });
   if (de) { const k = t % 2; pon(1, 14 + k + r, C.s); pon(10, 15 - k + r, C.S); } // las manos en el teclado
   if (estado === "duerme") for (let i = 0; i < 2; i++) { const f = (t + n * 7 + i * 14) % 28; zeta(X0 + 12 + (f >> 2), Y0 - 1 - (f >> 1), f > 18 ? .35 : .85, i); }
 }
 function zeta(x, y, a, chica) { const c = tono("#c9d4ff"), l = chica ? 3 : 4; for (let i = 0; i < l; i++) { px(x + i, y, c, a); px(x + i, y + l - 1, c, a); px(x + l - 1 - i, y + i, c, a); } }
 function globo(x, y, alerta, t) { // el bocadillo de quien espera a que lo mires
-  const [sx, sy0] = punto(x, y), sy = sy0 - 38 - (t % 12 < 6 ? 0 : 1), c = tono("#f6f8ff"), s = tono("#b9c3dd");
+  const [sx, sy0] = punto(x, y), sy = sy0 - 42 - (t % 12 < 6 ? 0 : 1), c = tono("#f6f8ff"), s = tono("#b9c3dd");
   for (let j = 0; j < 11; j++) for (let i = 0; i < 13; i++) if (!((i === 0 || i === 12) && (j === 0 || j === 10))) px(sx - 6 + i, sy + j, i === 12 || j === 10 ? s : c);
   px(sx - 1, sy + 11, c); px(sx, sy + 11, c); px(sx - 1, sy + 12, s);
   const k = tono(alerta ? "#e5484d" : "#2e5cff");

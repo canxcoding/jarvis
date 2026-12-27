@@ -3,10 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { config, leer, guardar } from "./claude.mjs";
-import { Equipo, AGENTES } from "./equipo.mjs";
+import { Equipo, AGENTES, llano, puestoDe } from "./equipo.mjs";
 import * as radar from "./radar.mjs";
 import * as refs from "./referencias.mjs";
 import * as montaje from "./montaje.mjs";
+import * as estudio from "./estudio.mjs";
 import * as noche from "./noche.mjs";
 import * as chats from "./chats.mjs";
 import { ideas, quedarse, guardadas, olvidarIdea } from "./contenido.mjs";
@@ -70,18 +71,18 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
   const ultimo = (texto = "") => { // de qué vídeo hablas: el que nombres o, si no, el último que tocaste
     const lista = montaje.proyectos(), t = texto.toLowerCase();
     const p = lista.find((x) => t.includes(x.id.toLowerCase())) || lista.find((x) => t.includes(x.id.replace(/^\d+-/, "").replaceAll("-", " "))) || [...lista].sort((a, b) => b.tocado - a.tocado)[0];
-    if (!p) throw new Error("Aún no hay ningún vídeo. Crea uno en Claudio editor y mete los clips en su carpeta brutos.");
+    if (!p) throw new Error(`Aún no hay ningún vídeo. Crea uno en el puesto de ${AGENTES.editor.nombre} y mete los clips en su carpeta brutos.`);
     return p.id;
   };
   const alMontaje = (agente, titulo, hacer, clase, para, id) => equipo.nueva(agente, titulo, hacer, { clase, para, datos: { proyecto: id } });
   const PEDIR = {
     referencias: (t, para, extra = {}) => {
       const url = extra.url || t.match(/https:\/\/\S+/)?.[0];
-      if (!url && !extra.archivo) throw new Error("Pásame el enlace del vídeo, o súbelo en Claudio referencias.");
+      if (!url && !extra.archivo) throw new Error(`Pásame el enlace del vídeo, o súbelo en el puesto de ${AGENTES.referencias.nombre}.`);
       if (url && !refs.enlaceBueno(url)) throw new Error("Ese enlace no es de YouTube, TikTok, Instagram ni Vimeo.");
       return equipo.nueva("referencias", "estudiando una referencia", async (h) => { const r = await refs.estudiar({ url, archivo: extra.archivo, nota: t.replace(url || "", "").trim() }, h); return { titulo: r.titulo, nota: r.resumen, revisar: true, datos: { referencia: r.id }, dice: `He estudiado la referencia. ${r.resumen}` }; }, { clase: "referencia", para });
     },
-    editor: (t, para, { id = ultimo(t) } = {}) => { const hay = montaje.leerPlan(id).versiones.length; return alMontaje("editor", `${id} · ${hay ? "cambiando el corte" : "primer corte"}`, (h) => (hay && t.trim() ? montaje.cambiar(id, t, h) : montaje.primerCorte(id, h)), "corte", para, id); },
+    editor: (t, para, { id = ultimo(t) } = {}) => { const hay = montaje.leerPlan(id).versiones.length; return alMontaje("editor", `${id} · ${hay ? "cambiando el corte" : "primer corte"}`, async (h) => (await estudio.vive()) ? estudio.encarga(hay && t.trim() ? "cambiar" : "corte", { id, pedido: t }, h) : hay && t.trim() ? montaje.cambiar(id, t, h) : montaje.primerCorte(id, h), "corte", para, id); },
     recursos: (t, para, { id = ultimo(t) } = {}) => alMontaje("editor", `${id} · planos recurso`, (h) => montaje.proponerRecursos(id, h), "recursos", para, id),
     miniaturas: (t, para, { id = ultimo(t) } = {}) => alMontaje("miniaturas", `${id} · miniatura`, (h) => montaje.miniaturas(id, h), "miniaturas", para, id),
     exportar: (t, para, { id = ultimo(t) } = {}) => alMontaje("editor", `${id} · exportando`, (h) => montaje.exportarFinal(id, h), "hecho", para, id),
@@ -89,14 +90,14 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
     contenido: (t, para) => equipo.nueva("contenido", "buscando ideas para ti", ideas, { clase: "ideas", para }),
     temas: (t, para) => noche.pasarRadar(equipo, "tema", false, para),
     canales: (t, para) => noche.pasarRadar(equipo, "referente", false, para),
-    radar: (t, para) => { const c = radar.radar().canales, o = ["tema", "referente"].filter((x) => c.some((y) => y.origen === x)); if (!o.length) throw new Error("Dime antes tus temas o tus canales de referencia, en Radar temas."); return o.map((x) => noche.pasarRadar(equipo, x, false, para))[0]; },
+    radar: (t, para) => { const c = radar.radar().canales, o = ["tema", "referente"].filter((x) => c.some((y) => y.origen === x)); if (!o.length) throw new Error(`Dime antes tus temas o tus canales de referencia, en el puesto de ${AGENTES.temas.nombre}.`); return o.map((x) => noche.pasarRadar(equipo, x, false, para))[0]; },
     lanzamientos: (t, para) => queToca(equipo, false, para, t),
     lanzamiento: (t, para) => queToca(equipo, false, para, t),
     analitica: (t, para) => noche.estudiarNoche(equipo, false, para),
     descubrir: (t, para) => equipo.nueva("temas", "buscando canales de tus temas", async (h) => { const n = await radar.descubrir(h); return { titulo: n.length ? `${n.length} canales nuevos en el radar` : "no he encontrado canales nuevos", nota: n.join(", "), datos: { canales: n } }; }, { para }),
     taller: (t, para) => equipo.nueva("taller", "comprobando las piezas", async () => { const p = await taller(), mal = p.filter((x) => !x.bien); return { titulo: mal.length ? `falla ${mal.map((x) => x.nombre).join(", ")}` : "todo funciona", nota: p.map((x) => `${x.nombre}: ${x.dato}`).join("\n"), datos: { piezas: p } }; }, { para }),
   };
-  const pedir = (quien, texto = "", para, extra) => { const k = quien.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(claudio|radar) /, "").trim(); if (!Object.hasOwn(PEDIR, k)) throw new Error(`En la oficina no hay nadie que haga «${quien}».`); return PEDIR[k](String(texto).slice(0, 1500), para, extra); };
+  const pedir = (quien, texto = "", para, extra) => { const k = puestoDe(llano(quien).replace(/^radar (de )?/, "")); if (!Object.hasOwn(PEDIR, k)) throw new Error(`En la oficina no hay nadie que haga «${quien}».`); return PEDIR[k](String(texto).slice(0, 1500), para, extra); };
 
   // ── Cuando dices sí (o no) a algo del mostrador ──
   equipo.alResolver = {
@@ -105,8 +106,8 @@ export function montarOficina({ encargos, avisar, decir, oido, movil, citas }) {
       const p = id && montaje.proyectos().some((x) => x.id === id) ? id : montaje.crearProyecto(titulo);
       equipo.nueva("copias", `guardando en ${p}`, async (h) => {
         const r = await copiar(t.datos.dir, p, h);
-        PEDIR.editor("", t.para, { id: p }); // las copias están: Claudio se pone con el primer corte
-        return { titulo: `${r.cuantos} clips guardados en ${p}`, nota: `${Object.entries(r.cams).map(([c, n]) => `${c}: ${n}`).join(", ")}. ${r.peso}, comprobados uno a uno${r.respaldo ? ", con una segunda copia de seguridad" : ""}. La tarjeta sigue como estaba.`, dice: `He guardado ${r.cuantos} clips y los he comprobado. Claudio se pone con el primer corte.` };
+        PEDIR.editor("", t.para, { id: p }); // las copias están: el editor se pone con el primer corte
+        return { titulo: `${r.cuantos} clips guardados en ${p}`, nota: `${Object.entries(r.cams).map(([c, n]) => `${c}: ${n}`).join(", ")}. ${r.peso}, comprobados uno a uno${r.respaldo ? ", con una segunda copia de seguridad" : ""}. La tarjeta sigue como estaba.`, dice: `He guardado ${r.cuantos} clips y los he comprobado. ${AGENTES.editor.nombre} se pone con el primer corte.` };
       }, { datos: { proyecto: p } });
     },
     recursos: (t, si, { cuales = [] } = {}) => { if (si && cuales.length) alMontaje("editor", `${t.datos.proyecto} · colocando planos recurso`, (h) => montaje.colocarRecursos(t.datos.proyecto, cuales, h), "corte", t.para, t.datos.proyecto); },

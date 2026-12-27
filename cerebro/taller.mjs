@@ -1,4 +1,4 @@
-// Taller: comprueba que todas las piezas funcionan. Lo que esté mal se lo pasa a Alex, con cómo se arregla.
+// Taller: comprueba que todas las piezas funcionan. Lo que esté mal se lo pasa a recepción, con cómo se arregla.
 // Limpieza: quita archivos de trabajo que ha creado Jarvis. Nunca un vídeo tuyo.
 import fs from "node:fs";
 import path from "node:path";

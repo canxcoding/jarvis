@@ -18,6 +18,7 @@ import { hacerInforme, buscarInforme, aPdf } from "./informes.mjs";
 import * as llaves from "./llaves.mjs";
 import { avisar as empujar, clavePublica, direccionBuena } from "./avisos.mjs";
 import { montarOficina, abrirPase, pase } from "./oficina.mjs";
+import { AGENTES } from "./equipo.mjs"; // sus nombres, para que el oído los reconozca
 import { TRABAJO } from "./referencias.mjs";
 import { despierto } from "./taller.mjs";
 import { carpeta, ES_VIDEO } from "./montaje.mjs";
@@ -51,7 +52,7 @@ const encargos = new Encargos(SECRETO, (aviso) => {
   contar(aviso);
   if (aviso.tipo === "permiso") llamar("permiso", "Necesito que me digas sí o no.", aviso.encargo);
 }, contarResultado);
-const oido = new Oido(config, (listo, sitio) => { console.log(listo ? `  oído · listo (${sitio === "cuda" ? "tarjeta gráfica" : "procesador"})` : "  oído · apagado"); contar({ tipo: "oido", listo }); });
+const oido = new Oido({ ...config, palabras: `${config.palabras}, ${Object.values(AGENTES).map((a) => a.nombre).join(", ")}` }, (listo, sitio) => { console.log(listo ? `  oído · listo (${sitio === "cuda" ? "tarjeta gráfica" : "procesador"})` : "  oído · apagado"); contar({ tipo: "oido", listo }); });
 const boca = new Boca((b) => { console.log(b.estado ? `  boca  · lista (${b.suya})` : "  boca  · apagada"); contar({ tipo: "voz", voz: b.estado }); });
 
 // La oficina: el equipo que trabaja en tu contenido. Cuando algo cambia, la pantalla vuelve a pedir la foto (como mucho, cuatro veces por segundo).

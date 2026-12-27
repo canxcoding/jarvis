@@ -1,4 +1,4 @@
-// Claudio referencias estudia vídeos que te gustan por cómo están hechos. Los mira fotograma a fotograma, escucha
+// El puesto de referencias estudia vídeos que te gustan por cómo están hechos. Los mira fotograma a fotograma, escucha
 // la pista de sonido y apunta cómo se consigue cada efecto. El vídeo se borra al acabar; se queda lo aprendido.
 import fs from "node:fs";
 import path from "node:path";

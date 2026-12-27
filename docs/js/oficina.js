@@ -65,8 +65,8 @@ export async function refrescar() {
   if (!abierta && !foto1) return;
   foto1 = await pide("equipo");
   if (!$("o-carteles").childElementCount) montarSala();
-  for (const a of foto1.agentes) { const b = carteles[a.id]; if (!b) continue; b.className = `o-persona ${clase(a)}`; b.setAttribute("aria-label", `${a.nombre}: ${a.estado}`); }
-  const n = foto1.agentes.find((a) => a.id === "alex").revisar; $("b-alex").textContent = n ? `Alex · ${n}` : "Alex"; $("b-alex").classList.toggle("hay", n > 0);
+  for (const a of foto1.agentes) { const b = carteles[a.id]; if (!b) continue; b.className = `o-persona ${clase(a)}`; b.setAttribute("aria-label", `${a.nombre}${a.puesto ? `, ${a.puesto}` : ""}: ${a.estado}`); }
+  const n = foto1.agentes.find((a) => a.id === "alex").revisar; const quienEs = agente("alex").nombre.split(" ")[0]; $("b-alex").textContent = n ? `${quienEs} · ${n}` : quienEs; $("b-alex").classList.toggle("hay", n > 0);
   pintarPanel(true);
 }
 const clase = (a) => "e-" + (a.trabaja ? "trabaja" : a.revisar ? "espera" : /^durmiendo/.test(a.estado) ? "duerme" : "libre");
@@ -91,7 +91,7 @@ function lista() {
   for (const [id, nombre] of Object.entries(foto1.salas)) {
     const d = crea("section", "o-dep"); d.dataset.sala = id; d.style.setProperty("--c", COLOR[id]);
     d.append(crea("h3", "", nombre));
-    for (const a of foto1.agentes.filter((x) => x.sala === id)) { const b = crea("button", "o-fila"); b.type = "button"; b.onclick = () => ver(a.id); b.append(crea("b", "", a.nombre), estado(crea("span"), a)); d.append(b); }
+    for (const a of foto1.agentes.filter((x) => x.sala === id)) { const b = crea("button", "o-fila"); b.type = "button"; b.onclick = () => ver(a.id); const n = crea("b", "", a.nombre); if (a.puesto) n.append(crea("small", "", a.puesto)); b.append(n, estado(crea("span"), a)); d.append(b); }
     sale.push(d);
   }
   return sale;

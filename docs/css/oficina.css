@@ -35,7 +35,7 @@ header > div { display: flex; align-items: center; gap: 4px; }
 .o-titulo { font: 700 14px var(--mono); letter-spacing: .02em; text-transform: uppercase; color: #dfe6fb; margin-bottom: 12px; }
 .o-dep { padding: 0 0 8px; scroll-margin-top: 10px; } .o-dep h3 { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--c); display: flex; align-items: center; gap: 8px; padding: 6px 0; } .o-dep h3::before { content: ""; width: 7px; height: 7px; background: var(--c); }
 .o-fila { display: block; width: 100%; min-height: 44px; padding: 3px 10px; margin: 0 -10px; width: calc(100% + 20px); border-radius: 10px; text-align: left; transition: background .15s; } .o-fila:hover { background: rgba(200, 212, 255, .06); }
-.o-fila b { display: block; font-size: 15.5px; line-height: 1.25; font-weight: 650; }
+.o-fila b { display: block; font-size: 15.5px; line-height: 1.25; font-weight: 650; } .o-fila b small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--gris); }
 .o-estado { display: flex; align-items: baseline; gap: 8px; font: 500 13px/1.4 var(--mono); letter-spacing: -.02em; color: var(--gris); } .o-estado::before { content: ""; } .o-fila > .o-estado:not(.e-trabaja, .e-espera, .e-duerme, .e-libre)::before { display: none; }
 .o-cab { margin-bottom: 16px; } .o-cab h2 { font-size: 27px; margin-bottom: 4px; } .o-sala-de { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--c); margin: 4px 0; } .o-oficio { color: #c9d1e4; margin-bottom: 8px; }
 .o-vuelve { min-height: 40px; color: var(--gris); font: 600 13px var(--mono); } .o-vuelve:hover { color: var(--papel); }

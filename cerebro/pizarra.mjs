@@ -1,6 +1,7 @@
 // La pizarra: lo que Jarvis tiene a la vista cuando le hablas. Tu día, el tiempo, el radar y lo que está por revisar.
 // Como ya está escrito, "¿qué tengo hoy?" se contesta al momento, sin salir a mirar nada.
 import { config, leer, guardar } from "./claude.mjs";
+import { AGENTES } from "./equipo.mjs";
 import * as radar from "./radar.mjs";
 import { proyectos } from "./montaje.mjs";
 import { noche } from "./noche.mjs";
@@ -60,7 +61,7 @@ export function escribirPizarra(equipo, citas) {
   if (ultimosInformes().length) l.push(`Informes que ya están hechos, el último primero: ${ultimosInformes().map((x) => `«${plano(x, 70)}»`).join(", ")}.`);
   const rev = equipo.porRevisar, pro = equipo.problemas, van = equipo.tareas.filter((t) => t.estado === "trabajando"), vid = proyectos().slice(0, 4);
   l.push(`Por revisar en la oficina: ${rev.slice(0, 6).map((t) => plano(t.titulo, 60)).join("; ") || "nada"}${rev.length > 6 ? ` y ${rev.length - 6} más` : ""}.`);
-  if (pro.length) l.push(`Alex avisa de: ${pro.slice(0, 4).map((p) => plano(p.que, 140)).join("; ")}.`);
+  if (pro.length) l.push(`${AGENTES.alex.nombre} avisa de: ${pro.slice(0, 4).map((p) => plano(p.que, 140)).join("; ")}.`);
   if (van.length) l.push(`Trabajando ahora: ${van.map((t) => `${t.agente}, ${plano(t.paso || t.titulo, 60)}`).join("; ")}.`);
   if (vid.length) l.push(`Vídeos en marcha: ${vid.map((v) => `${v.id} (${v.versiones ? `versión ${v.versiones}, ${v.dura} s` : `${v.clips} clips, sin cortar`})`).join("; ")}.`);
   l.push(n.activo ? `El equipo trabaja solo cada mañana a las ${n.hora}.` : "El trabajo de cada mañana está apagado; se enciende en la oficina.");

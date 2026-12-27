@@ -1,4 +1,4 @@
-// Claudio editor. Escucha lo grabado, propone qué se queda y monta el primer corte.
+// El editor. Escucha lo grabado, propone qué se queda y monta el primer corte.
 // Claude solo elige frases por su número ("c1f3"). Los segundos exactos, los fotogramas y el montaje los pone este programa:
 // así no puede inventarse un corte. Los clips originales no se tocan nunca y cada cambio es una versión nueva.
 import fs from "node:fs";
@@ -21,9 +21,9 @@ const buenNombre = (n) => typeof n === "string" && /^\d{2,3}-[\w-]+$/.test(n);
 export const carpeta = (n) => { if (!buenNombre(n)) throw new Error("Ese vídeo no existe"); return path.join(VIDEOS, n); };
 const plan = (n) => path.join(carpeta(n), "claude", "montaje.json");
 export const leerPlan = (n) => { try { return JSON.parse(fs.readFileSync(plan(n), "utf8")); } catch { return { clips: [], versiones: [], propuestas: [] }; } };
-const guardarPlan = (n, p) => { const f = plan(n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".nuevo", JSON.stringify(p, null, 1)); fs.renameSync(f + ".nuevo", f); };
+export const guardarPlan = (n, p) => { const f = plan(n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".nuevo", JSON.stringify(p, null, 1)); fs.renameSync(f + ".nuevo", f); };
 
-function buscarVideos(dir, hondo = 3) {
+export function buscarVideos(dir, hondo = 3) {
   if (hondo < 0 || !fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((x) => (x.name.startsWith(".") ? [] : x.isDirectory() ? buscarVideos(path.join(dir, x.name), hondo - 1) : ES_VIDEO.test(x.name) ? [path.join(dir, x.name)] : [])).sort();
 }
@@ -60,7 +60,7 @@ export function trocear(frases) {
   }
   return sale;
 }
-async function escuchar(id, { paso, corta }) {
+export async function escuchar(id, { paso, corta }) {
   const p = leerPlan(id), base = carpeta(id), malos = [];
   const archivos = [...buscarVideos(path.join(base, "brutos")).map((f) => [f, false]), ...buscarVideos(path.join(base, "broll")).map((f) => [f, true])];
   if (!archivos.length) throw new Error(`No hay vídeos en ${path.join(base, "brutos")}`);
@@ -90,7 +90,7 @@ const ORDEN = { type: "object", additionalProperties: false, required: ["orden",
   orden: { type: "array", items: { type: "string" }, description: "los números de las frases que se quedan, en el orden del vídeo" },
   quitadas: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "motivo"], properties: { id: { type: "string" }, motivo: { type: "string", enum: ["error", "repetida", "relleno", "se va del tema", "lo has pedido"] } } } },
   nota: { type: "string", description: "qué has hecho y qué debería mirar, en dos frases, hablándole de tú. Cita las palabras que se dicen, nunca los números de frase" } } };
-const OFICIO = () => `Eres Claudio, el editor de vídeo de ${NOMBRE}. Haces el primer corte: limpiar lo grabado, no reescribirlo.
+const OFICIO = () => `Eres el editor de vídeo de ${NOMBRE}. Haces el primer corte: limpiar lo grabado, no reescribirlo.
 - Trabajas con frases numeradas. Solo puedes usar números que existan.
 - Si una frase está dicha varias veces, quédate con la toma mejor acabada, casi siempre la última, y quita las demás.
 - Quita equivocaciones, frases a medias, pruebas de cámara y muletillas sueltas. Deja las bromas y las pausas que cuentan algo.
@@ -130,7 +130,7 @@ function recursosDe(p, lista, ts) { // en qué fotograma cae cada plano recurso:
   }
   return sale;
 }
-function version(p, orden, resto) {
+export function version(p, orden, resto) {
   const vale = new Set(p.clips.flatMap((c) => c.frases.map((f) => f.id))), bueno = [...new Set(orden)].filter((x) => vale.has(x));
   if (!bueno.length) throw new Error("Me he quedado sin frases. No he cambiado nada.");
   const ts = trozos(p, bueno), { fps } = formato(p);
@@ -156,7 +156,7 @@ export async function cambiar(id, pedido, h) {
   const r = await pensar({ corta: h.corta, sistema: OFICIO(), esquema: ORDEN, texto: `Vídeo: ${id}, versión ${v.n}, dura ${v.dura} s.\nAsí está montado ahora (segundo del vídeo y frases que suenan):\n${linea}\n\nTodo lo grabado:\n${guion(p)}\n\n${NOMBRE} te pide este cambio: «${pedido.slice(0, 1200)}»\nHaz ese cambio y nada más. Devuelve el orden completo de cómo queda.` });
   return acabar(id, p, version(p, r.orden, { quitadas: r.quitadas, nota: r.nota, pedido, pidioRecursos: v.pidioRecursos }), h);
 }
-async function acabar(id, p, v, h, total) {
+export async function acabar(id, p, v, h, total) {
   h.paso("montando la vista previa");
   const claude = path.join(carpeta(id), "claude");
   p.versiones.push(v);
@@ -168,7 +168,7 @@ async function acabar(id, p, v, h, total) {
     dice: `Tienes la versión ${v.n} de ${id.replace(/^\d+-/, "").replaceAll("-", " ")}. Dura ${minutos(v.dura)}${quito ? ` y he quitado ${quito} frases de ${total}` : ""}.` };
 }
 
-// Planos recurso: Claudio mira los clips sin voz y propone dónde irían. Los colocas tú diciendo cuáles sí.
+// Planos recurso: el editor mira los clips sin voz y propone dónde irían. Los colocas tú diciendo cuáles sí.
 export async function proponerRecursos(id, h) {
   const p = await escuchar(id, h), v = p.versiones.at(-1), base = carpeta(id), sueltos = p.clips.filter((c) => c.recurso).slice(0, 18);
   if (!v) throw new Error("Primero hace falta el primer corte.");
@@ -213,7 +213,7 @@ export async function miniaturas(id, h) {
 
 // ── Exportar con ffmpeg: la vista previa, o el vídeo en buena calidad ──
 let conTarjeta; // la tarjeta gráfica codifica mucho más deprisa; si no hay, lo hace el procesador
-async function codec(buena) {
+export async function codec(buena) {
   if (conTarjeta === undefined) conTarjeta = await ff(["-f", "lavfi", "-i", "color=s=256x256:d=0.1", "-c:v", "h264_nvenc", "-f", "null", "-"]).then(() => true, () => false);
   return conTarjeta ? ["-c:v", "h264_nvenc", "-preset", buena ? "p6" : "p2", "-rc", "vbr", "-cq", buena ? "18" : "29", "-b:v", "0"] : ["-c:v", "libx264", "-preset", buena ? "medium" : "veryfast", "-crf", buena ? "17" : "27"];
 }
