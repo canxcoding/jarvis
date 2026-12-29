@@ -1,0 +1,10 @@
+-- canx: enciende el puente al abrir DaVinci, para no tener que pegar nada en la consola.
+-- Fusion carga los archivos .scriptlib de esta carpeta cada vez que prepara un Lua, y alguna de esas veces aún es pronto.
+-- Por eso lo intenta siempre, salvo que el puente haya dado señales de vida hace nada. (Lo que se guarda con SetData
+-- sobrevive al cerrar DaVinci: por eso se mira la hora y no un simple "ya está encendido".)
+-- Para quitarlo: borra este archivo. No cambia nada de tus proyectos.
+pcall(function()
+  local f = fu or fusion or app
+  local ultimo = f:GetData("CanxLatido") -- si no hay nada guardado devuelve "ningún valor": por eso pasa antes por aquí
+  if math.abs(os.time() - (tonumber(ultimo) or 0)) > 6 then f:RunScript("Scripts:Utility/canx_bridge.lua") end
+end)

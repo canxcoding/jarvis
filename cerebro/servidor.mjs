@@ -2,6 +2,7 @@
 // El móvil llega a él a través de Tailscale, una red privada entre tus aparatos.
 import http from "node:http";
 import fs from "node:fs";
+import * as davinci from "./davinci.mjs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -348,6 +349,7 @@ const servidor = http.createServer(async (req, res) => {
 servidor.requestTimeout = 0; // un permiso puede esperar media hora a que lo toques
 
 servidor.on("error", (e) => { console.log(e.code === "EADDRINUSE" ? "\n  Jarvis ya está encendido en otra ventana.\n" : e.message); process.exit(1); });
+try { davinci.instalar(); } catch (e) { console.log("  davinci ·", e.message); } davinci.vigila(); // el puente al día; y si quedó uno abierto sin ventana, se cierra
 servidor.listen(config.puerto, "127.0.0.1", async () => {
   console.log("\n  jarvis\n");
   await mirarTailscale();

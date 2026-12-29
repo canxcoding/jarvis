@@ -145,7 +145,7 @@ export async function primerCorte(id, h) {
   if (!total) throw new Error("No he oído a nadie hablar en estos clips. El primer corte lo hago a partir de lo que se dice.");
   h.paso("decidiendo qué se queda");
   const suyo = metodo("editor") && " Sus notas te sirven para elegir entre tomas y para ver si el principio engancha, no para quitar contenido: lo que tú cambiarías lo dices en la nota y lo decide " + NOMBRE + ".";
-  const r = await pensar({ corta: h.corta, sistema: OFICIO(), esquema: ORDEN, texto: `${metodo("editor")}Vídeo: ${id}. Esto es todo lo grabado:\n\n${guion(p)}\n\nHaz el primer corte.${suyo}` });
+  const r = await pensar({ corta: h.corta, sistema: OFICIO(), esquema: ORDEN, texto: `${metodo("editor")}Vídeo: ${id}, grabado en ${formato(p).alto > formato(p).ancho ? "vertical" : "horizontal"}. Esto es todo lo grabado:\n\n${guion(p)}\n\nHaz el primer corte.${suyo}` });
   return acabar(id, p, version(p, r.orden, { quitadas: r.quitadas, nota: r.nota, pedido: "primer corte" }), h, total);
 }
 export async function cambiar(id, pedido, h) {

@@ -8,33 +8,44 @@ local function dato(c, k) local bien, t = pcall(function() return c:GetClipPrope
 local function igual(r) return (tostring(r):gsub("\\", "/"):lower()) end
 local function redondo(x) return math.floor(x + 0.5) end
 
+local function lista(t) local s = {} for k, v in pairs(t or {}) do if type(k) == "number" and type(v) ~= "number" then s[#s + 1] = v end end return s end
+
+-- 1 · El proyecto. Cada formato tiene el suyo: cambiarle el formato a una línea después de exportar deja DaVinci colgado
 local pr = pm:GetCurrentProject()
-if not pr or pr:GetName() ~= D.proyecto then
-  if pr then
-    local vacio = pr:GetTimelineCount() == 0 and #(pr:GetMediaPool():GetRootFolder():GetClipList() or {}) == 0
-    if pr:GetName() == "Untitled Project" then
-      if not vacio then error("Tienes un proyecto sin guardar en DaVinci. Guardalo y vuelve a pedirmelo.", 0) end
-    elseif not pm:SaveProject() then error("DaVinci no me deja guardar el proyecto que tienes abierto. Guardalo y vuelve a pedirmelo.", 0) end
-  end
-  pr = pm:LoadProject(D.proyecto)
-  if not pr then
-    pr = pm:CreateProject(D.proyecto)
-    if not pr then error("DaVinci no me deja crear el proyecto " .. D.proyecto, 0) end
-    ajustes(pr, { timelineFrameRate = tostring(D.fps), timelineResolutionWidth = tostring(D.ancho), timelineResolutionHeight = tostring(D.alto) })
-  end
+local function formato(p) local s = p:GetSettings() or {} return tonumber(s.timelineFrameRate) == D.fps and tonumber(s.timelineResolutionWidth) == D.ancho and tonumber(s.timelineResolutionHeight) == D.alto end
+local otro = D.proyecto .. " · " .. D.ancho .. "x" .. D.alto .. " a " .. D.fps
+local function esta(n) for k, v in pairs(pm:GetProjectListInCurrentFolder() or {}) do if v == n then return true end end end
+local function suelta() -- antes de cambiar de proyecto, se guarda el que tienes abierto
+  if not pr then return end
+  if pr:GetName() == "Untitled Project" then
+    if pr:GetTimelineCount() > 0 or #lista(pr:GetMediaPool():GetRootFolder():GetClipList()) > 0 then error("Tienes un proyecto sin guardar en DaVinci. Guardalo y vuelve a pedirmelo.", 0) end
+  elseif not pm:SaveProject() then error("DaVinci no me deja guardar el proyecto que tienes abierto. Guardalo y vuelve a pedirmelo.", 0) end
 end
+local function abre(n)
+  if pr and pr:GetName() == n then return pr end
+  suelta()
+  local p = pm:LoadProject(n)
+  if p then return p end
+  if esta(n) then error("AVISO", 0) end -- con el aviso de actualizar delante, DaVinci no abre proyectos
+  p = pm:CreateProject(n)
+  if not p then error("DaVinci no me deja crear el proyecto " .. n, 0) end
+  ajustes(p, { timelineFrameRate = tostring(D.fps), timelineResolutionWidth = tostring(D.ancho), timelineResolutionHeight = tostring(D.alto) })
+  return p
+end
+pr = abre(D.proyecto)
+if not formato(pr) then pr = abre(otro) end
 local mp = pr:GetMediaPool()
 local raiz = mp:GetRootFolder()
 
 -- Lo que ya está importado no se vuelve a importar.
 local hay = {}
 local function mira(carpeta)
-  for _, c in pairs(carpeta:GetClipList() or {}) do local r = dato(c, "File Path") if r and r ~= "" then hay[igual(r)] = c end end
-  for _, s in pairs(carpeta:GetSubFolderList() or {}) do mira(s) end
+  for _, c in ipairs(lista(carpeta:GetClipList())) do local r = dato(c, "File Path") if r and r ~= "" then hay[igual(r)] = c end end
+  for _, s in ipairs(lista(carpeta:GetSubFolderList())) do mira(s) end
 end
 mira(raiz)
 local function cajon(nombre)
-  for _, s in pairs(raiz:GetSubFolderList() or {}) do if s:GetName() == nombre then return s end end
+  for _, s in ipairs(lista(raiz:GetSubFolderList())) do if s:GetName() == nombre then return s end end
   return mp:AddSubFolder(raiz, nombre)
 end
 local clip = {}
@@ -42,9 +53,8 @@ for _, c in ipairs(D.clips) do
   if not hay[igual(c.ruta)] then
     mp:SetCurrentFolder(cajon(c.cajon))
     local ruta = c.ruta:gsub("/", "\\")
-    local sale = mp:ImportMedia({ { FilePath = ruta } })
-    if not sale or not sale[1] then sale = mp:ImportMedia({ ruta }) end
-    hay[igual(c.ruta)] = sale and sale[1]
+    local sale = mp:ImportMedia({ ruta })
+    hay[igual(c.ruta)] = lista(sale)[1]
   end
   clip[c.id] = hay[igual(c.ruta)]
   if not clip[c.id] then error("DaVinci no puede abrir " .. c.ruta, 0) end
@@ -57,7 +67,6 @@ while not tl and n < 40 do
   if not tl then n = n + 1 nombre = D.linea .. " (" .. n .. ")" end
 end
 if not tl then error("DaVinci no me deja crear la linea de tiempo", 0) end
-ajustes(tl, { useCustomSettings = "1", timelineFrameRate = tostring(D.fps), timelineResolutionWidth = tostring(D.ancho), timelineResolutionHeight = tostring(D.alto) })
 pr:SetCurrentTimeline(tl)
 -- Si el proyecto iba a otra velocidad y no se deja cambiar, los fotogramas se recalculan a la suya.
 local fps = D.fps
@@ -71,7 +80,8 @@ local function pon(lista, pista, solo)
   for _, t in ipairs(lista) do
     local suya = tonumber(dato(clip[t.clip], "FPS")) or fps
     local desde = redondo(t.de * suya)
-    local p = { mediaPoolItem = clip[t.clip], startFrame = desde, endFrame = desde + math.max(1, redondo(t.n / D.fps * suya)) - 1, trackIndex = pista, recordFrame = principio + redondo(t.en / D.fps * fps) }
+    local p = { mediaPoolItem = clip[t.clip], startFrame = desde, endFrame = desde + math.max(1, redondo(t.n / D.fps * suya)), -- el último no se incluye
+      trackIndex = pista, recordFrame = principio + redondo(t.en / D.fps * fps) }
     if solo then p.mediaType = 1 end -- los planos recurso van sin su sonido
     piezas[#piezas + 1] = p
   end
@@ -80,16 +90,16 @@ end
 pon(D.trozos, 1, false)
 pon(D.recursos, 2, true)
 
-local function cuantos(pista) return pista <= tl:GetTrackCount("video") and #(tl:GetItemListInTrack("video", pista) or {}) or 0 end
+local function cuantos(pista) return pista <= tl:GetTrackCount("video") and #lista(tl:GetItemListInTrack("video", pista)) or 0 end
 local conColor = 0
 if D.look then
   pcall(function() pr:RefreshLUTList() end)
   for pista = 1, math.min(2, tl:GetTrackCount("video")) do
-    for _, it in pairs(tl:GetItemListInTrack("video", pista) or {}) do
+    for _, it in ipairs(lista(tl:GetItemListInTrack("video", pista))) do
       local bien, puesto = pcall(function() return it:GetNodeGraph():SetLUT(1, D.look) end)
       if bien and puesto then conColor = conColor + 1 end
     end
   end
 end
 pm:SaveProject()
-result = { linea = nombre, proyecto = D.proyecto, trozos = cuantos(1), recursos = #D.recursos > 0 and cuantos(2) or 0, look = conColor, fps = fps }
+result = { linea = nombre, proyecto = pr:GetName(), trozos = cuantos(1), recursos = #D.recursos > 0 and cuantos(2) or 0, look = conColor, fps = fps }

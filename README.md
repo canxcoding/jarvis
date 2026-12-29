@@ -49,7 +49,7 @@ La primera vez sale un tutorial de doce pasos que enseña la oficina y deja pues
 | Método | `cerebro/metodo.mjs` | Da a cada puesto tus propias notas, si las tienes |
 | Radar | `cerebro/radar.mjs`, `noche.mjs` | Lee los canales públicos de YouTube, sin claves, y hace la vuelta de cada mañana |
 | Vídeo | `cerebro/montaje.mjs`, `ver.mjs`, `camaras.mjs` | Cortes, transcripción, miniaturas y copias, con ffmpeg |
-| DaVinci | `cerebro/davinci/` | Un puente en Lua que se enciende desde la consola de DaVinci. Vale con la versión gratis |
+| DaVinci | `cerebro/davinci/` | Un puente en Lua que arranca solo con DaVinci. Vale con la versión gratis (probado en la 21.1). Si DaVinci está cerrado, se abre sin ventana, monta y se cierra |
 | La sala | `docs/js/pixel.js`, `oficina.js` | El dibujo en píxeles, hecho con código: no hay ninguna imagen |
 
 ## Encenderlo
@@ -129,7 +129,7 @@ Si tienes una base de datos con tus ideas, dale su dirección exacta. Así no la
 
 - Un chat de Claude abierto desde Jarvis se ha probado diciéndole que no a cambiar un archivo. El sí, todavía no. Tampoco los botones que lo pasan a la app de Claude.
 - Apuntar ideas y cambiarles el estado se ha probado hasta la tarjeta, diciendo que no. El sí, todavía no.
-- El montaje en DaVinci pasa las pruebas en un simulador, pero aún no se ha usado con el programa abierto.
+- El montaje en DaVinci está probado con el programa de verdad, con y sin ventana. Una actualización de DaVinci podría dejarlo sin puente.
 - La copia de la cámara se ha probado con una carpeta que hace de tarjeta, no con una cámara.
 - El móvil se ha probado en casa, con un Android. Fuera de casa, con datos, todavía no.
 - YouTube a veces pide iniciar sesión para bajar un vídeo. Jarvis no se lo salta: trabaja con el título, la descripción y la miniatura, y lo dice. Para un estudio completo, pásale el archivo.

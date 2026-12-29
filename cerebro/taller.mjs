@@ -21,7 +21,7 @@ export async function revisar(equipo, { oido, movil }) {
   ]);
   if (conMetodo().length) piezas.push(await prueba("tu método", async () => repaso(), "Mira en datos/config.json, en «metodo», si has cambiado esa nota de sitio o de nombre."));
   const p = puente();
-  if (p.posible) piezas.push({ nombre: "davinci", bien: true, apagado: !p.vivo, dato: p.vivo ? "conectado" : "sin conectar", linea: p.linea });
+  if (p.posible) piezas.push({ nombre: "davinci", bien: true, apagado: !p.vivo, dato: p.vivo ? "conectado" : "se abre solo cuando hace falta" });
   piezas.push({ nombre: "móvil", bien: true, apagado: !movil(), dato: movil() ? "conectado" : "sin conectar" });
   for (const x of piezas) equipo.problema("pieza-" + x.nombre, "taller", x.bien ? null : `${x.nombre}: ${x.dato}`, x.arreglo);
   return piezas;
